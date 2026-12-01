@@ -83,7 +83,9 @@ when it loads the config. If it says 2010, stop.
 | PM2.5 | `code/covariates_prep/crosswalk_pm25_tract00.R` | 2008 annual means on 2010 tracts (`data/covariates/pm25_downscaler/pm25_2008_tract10.csv`) moved to 2000 tracts with the HEAT study's population-weighted crosswalk (`w_avg`, copied once from `prepare_heat_study_dat/data_prep/geo/` to `data/source_data/crosswalks/xwalk_tract10_tract00_pop.parquet`). Same reweighting as HEAT's `02_reweight_aq_values.R`: `sum(x * w_avg) / sum(w_avg where x isn't missing)`. Writes `data/covariates_tr2000/pm25_downscaler/pm25_2008_tract00.csv` (`GEOID00`, `mean_pm25_value`, `mean_pm25_sd`, `pm25_w_coverage`). CONUS only, as in 2010. |
 | ✓ | `checks/check_tr2000_build.R` §8 | CONUS tracts with a value (64,965 of 64,999), same-ID tracts unchanged vs 2010, population-weighted mean (11.06 vs 11.01 µg/m³). |
 | Tree canopy | `code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R` | Needs the shared drive. CONUS: HEAT's `mrlc/data/tract00_zonal_stats/tree_canopy` (zonal means computed on 2000 tracts; 64,878 tracts per year), filtered to 2008; `valid_frac` dropped to match the 2010 columns. AK / HI: the same 2008 USFS rasters as 2010 (`00_get_alaska_hi_tree_can.R`, unchanged), zonal means on `tigris::tracts(year = 2000)`. Writes `data/covariates_tr2000/mlrc_land_cover/tract00_tree_canopy_08.csv` (`GEOID00`, `tree_can`, `measure`, `year`, `st_fips`). |
-| ✓ | `checks/check_tr2000_build.R` §9 | Build tracts with no row / no value by region, population-weighted mean vs 2010, same-ID tract agreement. |
+| ✓ | `checks/check_tr2000_build.R` §9 | Build tracts with no row / no value by region, population-weighted mean vs 2010, same-ID tract agreement. The 121 CONUS tracts missing from HEAT's zonal stats all have zero population. |
+| Arsenic / TTHM | `code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R` | Same weighting as `03` (UCMR-system weights, with the #7 duplicate fix) applied to the Six-Year Review PWS medians (`data/covariates/epa_6yr_review/arsenic_tthm_medians.csv`, same for both vintages). Reads the 2000 DuckDB. Writes `data/covariates_tr2000/epa_6yr_review/weighted_tract_level_syr6_contam_wide_tr2000.csv`. Rerun after any change to the block group tables (#8). |
+| ✓ | `checks/check_tr2000_build.R` §10 | Same tracts and served population as the 2000 UCMR results; weighted means vs 2010 (arsenic 0.303 vs 0.298, TTHM 28.1 vs 28.0). |
 
 **ACS tracts with no match (decision: leave missing).** The 2005–2009 ACS uses 2009 tract codes,
 which differ from the 2000 codes in a few places: new or merged counties (Broomfield CO 08014 from
@@ -127,6 +129,12 @@ so that read was dropped.
   CO group. Now uses `separate_longer_delim()`. Re-running for 2010 gives the same 3,142 rows plus
   Weld County (08123, 19.1). In the delivered 2010 dataset, all 68 Weld County tracts have no
   smoking value (the only missing smoking values in the file).
+- `epa_6yr_treview/derive_tract_weighted_syr_estimates.R`: table / column / output names follow the
+  vintage, the OneDrive path uses `shared_dir`, and the unused `pws_dat` read is gone (as in `03`).
+  **Duplicate-PWSID fix (#7, changes 2010 output):** it now drops exact duplicate block group × PWSID
+  rows and sums pieces per block group × PWSID before weighting, and de-duplicates the tract join,
+  matching `03`. A 2010 re-run (to scratch) differs from the delivered 2010 file in exactly 76 of
+  67,102 tracts, all touched by the six duplicated PWSIDs (served population drops; TTHM barely moves).
 
 ## Parked for later pieces
 
@@ -138,8 +146,6 @@ so that read was dropped.
 - **Covariates** (NDVI): answer pending. ACS, smoking, PM2.5 and tree canopy are set up (see Covariates above).
 - **05 smoking join**: 05 renames the county key with `rename(co_geoid = GEOID10)`. The 2000 smoking file's
   key is `GEOID00`, so use `GEOID{vint}` there.
-- **Arsenic / TTHM** (`code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R`):
-  not yet parameterised. It's also missing the duplicate-PWSID fix that 03 has (commit `465f4cb`).
 - **05 tract-type filters**: the 98xxxx / 99xxxx ranges are 2010 conventions. Set the 2000
   filters from the code-range table in the checks §2. That table shows they **don't carry over**:
   in 2000, 99xxxx is 1,551 tracts / 6.3M people and 98xxxx is 1,351 tracts / 5.3M people (nearly

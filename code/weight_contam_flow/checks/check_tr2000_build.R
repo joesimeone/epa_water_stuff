@@ -9,6 +9,7 @@
 #'     Section 7    after code/covariates_prep/clean_smoking_prevalence_estimates.R
 #'     Section 8    after code/covariates_prep/crosswalk_pm25_tract00.R
 #'     Section 9    after code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R
+#'     Section 10   after code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R
 #'
 #'   Hard failures use stopifnot(). Comparisons just print, for eyeballing.
 #' ==========================================================================
@@ -523,3 +524,53 @@ same_id <- inner_join(tc00, tc10, by = c('GEOID00' = 'GEOID10'), suffix = c('_00
 cli::cli_alert(
   'Same-ID tracts: {nrow(same_id)} | correlation: {round(cor(same_id$tree_can_00, same_id$tree_can_10, use = "complete.obs"), 3)} | median abs diff: {round(median(abs(same_id$tree_can_00 - same_id$tree_can_10), na.rm = TRUE), 3)}'
 )
+
+
+## =======================================================================
+# 10. Covariates | Arsenic & TTHM (Six-Year Review) ----
+## =======================================================================
+#' After code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R (vintage
+#' 2000). Uses the same UCMR-system weights as 03, so it should have the same
+#' tracts and served population as the 2000 UCMR results.
+
+cli::cli_h1('10. Arsenic & TTHM (Six-Year Review)')
+
+syr_file <- here::here(
+  covariate_dir,
+  'epa_6yr_review',
+  'weighted_tract_level_syr6_contam_wide_tr2000.csv'
+)
+stop_if_not_ready(syr_file, "code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R")
+
+syr00 <- read_csv(syr_file, col_types = cols(tract_geoid = col_character()))
+syr10 <- read_csv(
+  here::here('data', 'covariates', 'epa_6yr_review', 'weighted_tract_level_syr6_contam_wide.csv'),
+  col_types = cols(tract_geoid = col_character())
+)
+
+stopifnot(!anyDuplicated(syr00$tract_geoid))
+stopifnot(setequal(syr00$tract_geoid, tract_res$`2000`$tract_geoid))
+stopifnot(isTRUE(all.equal(
+  syr00$ct_pop_pws_syr[match(tract_res$`2000`$tract_geoid, syr00$tract_geoid)],
+  tract_res$`2000`$ct_pop_pws
+)))
+cli::cli_alert_success('Same tracts and served population as the 2000 UCMR results')
+
+#' Served-population-weighted means, missing values and detection shares.
+#' (The 2010 file still has the #7 duplicate bug in 76 tracts; negligible here.)
+list(`2000` = syr00, `2010` = syr10) |>
+  imap(\(dat, vintage) {
+    dat |>
+      summarise(
+        vintage = vintage,
+        n_tracts = n(),
+        arsenic_wmean = weighted.mean(arsenic_fin_median_weighted, ct_pop_pws_syr, na.rm = TRUE),
+        tthm_wmean = weighted.mean(tthm_fin_median_weighted, ct_pop_pws_syr, na.rm = TRUE),
+        arsenic_na = mean(is.na(arsenic_fin_median_weighted)),
+        tthm_na = mean(is.na(tthm_fin_median_weighted)),
+        arsenic_detect = mean(arsenic_detect_flag, na.rm = TRUE),
+        tthm_detect = mean(tthm_detect_flag, na.rm = TRUE)
+      )
+  }) |>
+  list_rbind() |>
+  print(width = Inf)
