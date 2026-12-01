@@ -26,10 +26,18 @@ library(sf)
 library(tidyverse)
 library(duckdb)
 
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
+#' Vintage-specific table / column names (see _config.R)
+us_tract_pws_tbl <- str_glue('weighting.us_tract{vint}_pws_v3')
+us_bg_pws_tbl <- str_glue('weighting.us_bg{vint}_group_pws_v3')
+bg_area_col <- str_glue('block{vint}_group_5070_area')
+tract_area_col <- str_glue('tract{vint}_5070_area')
+
 
 con <- dbConnect(
   duckdb(),
-  'data/tract_water_system_db.duckdb',
+  db_path,
   read_only = TRUE
 )
 
@@ -37,27 +45,19 @@ con <- dbConnect(
 
 dbListTables(con)
 
-tbl(con, 'weighting.us_tract10_pws_v3') |> filter(st_fips == '11')
+tbl(con, us_tract_pws_tbl) |> filter(st_fips == '11')
 
-pws_dat <-
-  read_csv(here::here(
-    'data',
-    'source_data',
-    'epa_water',
-    'epa_ucmr',
-    'bg10_pwsid_ucmr_dat.csv'
-  )) |>
-  mutate(
-    tract_geoid = substr(GEOID, 1, 11)
-  )
+#' NOTE: this used to read data/source_data/epa_water/epa_ucmr/bg10_pwsid_ucmr_dat.csv
+#' (from 00b_prepare_ucmr_dat.R) into `pws_dat`, but `pws_dat` was never used below.
+#' Dropped so the script doesn't depend on a 2010-only file.
 
 ucmr_combo_dat <-
   haven::read_sas(
-    'C:/Users/js5466/Drexel University/De Roos,Anneclaire - UCMR_CodedData-PWS_ForMDAC/ucmrcombined_pwscoded.sas7bdat'
+    file.path(shared_dir, 'ucmrcombined_pwscoded.sas7bdat')
   )
 
 tract_basic <-
-  tbl(con, 'weighting.us_tract10_pws_v3') |>
+  tbl(con, us_tract_pws_tbl) |>
   select(GEOID, PWSID) |>
   collect()
 
@@ -75,16 +75,16 @@ pwsid_w_contam <-
 ## ========================================================================
 
 #' Pulling in hawaii & alaska to add population estimates to tract object
-ak_tract_tbl <- tbl(con, 'ak_tract10_3338') |>
+ak_tract_tbl <- tbl(con, str_glue('ak_tract{vint}_3338')) |>
   select(GEOID, tract_total_pop = value) |>
   collect()
-hi_tract_tbl <- tbl(con, 'hi_tract10_3759') |>
+hi_tract_tbl <- tbl(con, str_glue('hi_tract{vint}_3759')) |>
   select(GEOID, tract_total_pop = value) |>
   collect()
 
 ## Total Tract Population (Free of any intersections) | Corresponds to Ambers {ct_pop / ct_total_pop}
 ct_pop_joe <-
-  tbl(con, 'tract10_5070') |>
+  tbl(con, str_glue('tract{vint}_5070')) |>
   select(GEOID, tract_total_pop = value) |>
   collect() |>
   rbind(ak_tract_tbl, hi_tract_tbl) |>
@@ -101,21 +101,41 @@ ct_pop_joe <-
 #' Idea: To get some sense of how the population might be distributed across water system & tract
 #' boundaries
 
+#' Duplicate-row fix ----
+#' Six PWSIDs have several IDENTICAL rows in the water system tables:
+#'   VA5019052 (x8), IA2573701 (x3), MT0001923, FL1190789, FL1070685, FL6580531 (x2)
+#' 01's duplicate-PWSID fix uses group_by(PWSID) |> mutate(geom = st_union(geom)),
+#' which gives every copy the combined geometry but keeps every row. 02 then
+#' intersects each copy, so summing overlap_area per block group x PWSID counted
+#' that system's overlap once per copy (e.g. 8x for Bedford Regional Water
+#' Authority, giving block group weights up to ~6.5). Every other PWSID has exactly
+#' one row, so dropping exact repeats here is safe and leaves them unchanged.
+bg_pws_dedup <-
+  tbl(con, us_bg_pws_tbl) |>
+  filter(PWSID %in% pwsid_w_contam) |>
+  select(
+    GEOID,
+    PWSID,
+    overlap_area,
+    value,
+    block_group_area = !!sym(bg_area_col)
+  ) |>
+  distinct()
+
 ## Inputs used as the weights (I'm just excluding from the actual summary step)
 ## so that I can load them if I need to: call collect() on raw_wgts if need to see / verify
 raw_wgts <-
-  tbl(con, 'weighting.us_bg10_group_pws_v3') |>
-  filter(PWSID %in% pwsid_w_contam) |>
+  bg_pws_dedup |>
   group_by(GEOID, PWSID) |>
   summarise(
     overlap_area = sum(overlap_area),
     value = first(value),
-    block10_group_5070_area = first(block10_group_5070_area),
+    block_group_area = first(block_group_area),
     .groups = "drop"
   ) |>
   mutate(
     tract_geoid = substr(GEOID, 1, 11),
-    wgt = overlap_area / block10_group_5070_area
+    wgt = overlap_area / block_group_area
   ) |>
   group_by(GEOID) |> # within each block
   mutate(
@@ -128,18 +148,17 @@ raw_wgts <-
 #' Reweighted Population Scaled to tract (Corresponds to Amber's
 #' PWS_dat %>% rename(pop_bg_pws = SUM_POP_BG_PWS))
 pws_reweighted <-
-  tbl(con, 'weighting.us_bg10_group_pws_v3') |>
-  filter(PWSID %in% pwsid_w_contam) |>
+  bg_pws_dedup |> ## Exact duplicate rows already dropped (see bg_pws_dedup above)
   group_by(GEOID, PWSID) |>
   summarise(
     overlap_area = sum(overlap_area),
     value = first(value),
-    block10_group_5070_area = first(block10_group_5070_area),
+    block_group_area = first(block_group_area),
     .groups = "drop"
-  ) |> ## Deals with problem block groups PWSIDS in FL, VA, IA
+  ) |>
   mutate(
     tract_geoid = substr(GEOID, 1, 11),
-    wgt = overlap_area / block10_group_5070_area
+    wgt = overlap_area / block_group_area
   ) |>
   group_by(GEOID) |>
   mutate(
@@ -154,12 +173,12 @@ pws_reweighted <-
     .by = c(tract_geoid, PWSID)
   ) |>
   left_join(
-    tbl(con, 'weighting.us_tract10_pws_v3') |>
+    tbl(con, us_tract_pws_tbl) |>
       select(
         GEOID,
         PWSID,
         PWS_Name,
-        tract10_5070_area,
+        tract_area = !!sym(tract_area_col),
         epa_water_v3_5070_area,
         overlap_area
       ) |>
@@ -395,12 +414,16 @@ water_sys_pop_served <-
     contig_pop_served,
     ak_pop_served,
     hi_pop_served
-  )
+  ) |>
+  distinct() #' Duplicate PWSIDs (see bg_pws_dedup) would otherwise repeat rows in the PWS-level output
+
+#' Should now be one row per water system
+stopifnot(!anyDuplicated(water_sys_pop_served$PWSID))
 
 pws_coverage <-
   pws_populations |>
   summarise(
-    served_pop = sum(bg_wgt_pop), # population your interpolation captured
+    served_pop = sum(bg_wgt_pop), # population interpolation captured
     .by = PWSID
   ) |>
   left_join(water_sys_pop_served, by = "PWSID") |>
@@ -437,35 +460,35 @@ contam_pws_level <-
 # write wide data for further uses ----
 ## =======================================================================
 
-#' Write local
+#' Write local | file names carry the vintage suffix ("" for 2010, "_tr2000" for 2000)
+tract_out_file <- str_glue('weighted_tract_level_ucmr_contam_wide{out_sfx}.csv')
+pws_out_file <- str_glue('weighted_pws_level_ucmr_contam_wide{out_sfx}.csv')
+
 write_csv(
   contam_tract_level,
-  here::here(
-    'data',
-    'results',
-    'weighted_tract_level_ucmr_contam_wide.csv'
-  )
+  here::here('data', 'results', tract_out_file)
 )
 
 write_csv(
   contam_pws_level,
-  here::here(
-    'data',
-    'results',
-    'weighted_pws_level_ucmr_contam_wide.csv'
-  )
+  here::here('data', 'results', pws_out_file)
 )
 
 #' Write to AC One Drive
-#' contam_pws_level
+#' Off for 2000 until results are reviewed (write_shared_outputs in _config.R)
 
-write_csv(
-  contam_pws_level,
-  'C:/Users/js5466/Drexel University/De Roos,Anneclaire - UCMR_CodedData-PWS_ForMDAC/weighted_pws_level_ucmr_contam_wide.csv'
-)
+if (write_shared_outputs) {
+  write_csv(
+    contam_pws_level,
+    file.path(shared_dir, pws_out_file)
+  )
 
-
-write_csv(
-  contam_tract_level,
-  'C:/Users/js5466/Drexel University/De Roos,Anneclaire - UCMR_CodedData-PWS_ForMDAC/weighted_tract_level_ucmr_contam_wide.csv'
-)
+  write_csv(
+    contam_tract_level,
+    file.path(shared_dir, tract_out_file)
+  )
+} else {
+  cli::cli_alert_info(
+    'Skipping OneDrive writes for {census_vintage} (write_shared_outputs = FALSE)'
+  )
+}
