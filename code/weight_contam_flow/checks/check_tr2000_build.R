@@ -1,0 +1,337 @@
+#' PURPOSE:
+#'   Sanity checks for the 2000 tract vintage build, comparing against the
+#'   2010 build where it makes sense. Run section by section after each stage:
+#'
+#'     Section 1-2  after 00_convert_to_geoparquet.R
+#'     Section 3    after 02_intersect_census_pws.R
+#'     Section 4-5  after 03_add_population_weights.R
+#'
+#'   Hard failures use stopifnot(). Comparisons just print, for eyeballing.
+#' ==========================================================================
+
+library(tidyverse)
+library(duckdb)
+
+Sys.setenv(CENSUS_VINTAGE = "2000")
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
+census_dir <- here::here('data', 'source_data', 'census_boundaries')
+
+#' Later sections need later pipeline stages. If you source the whole file early,
+#' stop with a plain message at the first section whose inputs don't exist yet.
+stop_if_not_ready <- function(path, needs) {
+  if (!file.exists(path)) {
+    stop(
+      "Checks stop here (expected at this stage): ",
+      basename(path),
+      " doesn't exist yet. Run ",
+      needs,
+      " first.",
+      call. = FALSE
+    )
+  }
+}
+
+#' Geoparquet metadata trips up duckdb's read_parquet, so use arrow and skip geometry
+read_pop <- function(path) {
+  arrow::read_parquet(path, col_select = c("GEOID", "value")) |>
+    as_tibble()
+}
+
+tract00 <- read_pop(file.path(census_dir, 'tracts', 'tract00_national.parquet'))
+bg00 <- read_pop(file.path(census_dir, 'block_groups', 'bg00_national.parquet'))
+tract10 <- read_pop(file.path(census_dir, 'tracts', 'tract10_national.parquet'))
+
+
+## =======================================================================
+# 1. Population totals ----
+## =======================================================================
+#' 2000 Census resident population, 50 states + DC: 281,421,906
+
+us_pop_2000 <- 281421906
+
+cli::cli_h1('1. Population totals')
+cli::cli_alert('tract00 total: {format(sum(tract00$value), big.mark = ",")}')
+cli::cli_alert('bg00 total:    {format(sum(bg00$value), big.mark = ",")}')
+cli::cli_alert('n tracts 2000: {nrow(tract00)} | n tracts 2010: {nrow(tract10)}')
+cli::cli_alert('n block groups 2000: {nrow(bg00)}')
+
+stopifnot(sum(tract00$value) == us_pop_2000)
+stopifnot(sum(bg00$value) == us_pop_2000)
+
+#' Every tract's population should equal the sum of its block groups
+tract_vs_bg <-
+  bg00 |>
+  mutate(GEOID = substr(GEOID, 1, 11)) |>
+  summarise(bg_pop = sum(value), .by = GEOID) |>
+  full_join(tract00 |> rename(tract_pop = value), by = 'GEOID') |>
+  mutate(diff = coalesce(tract_pop, 0) - coalesce(bg_pop, 0))
+
+tract_vs_bg |> filter(diff != 0) |> print()
+stopifnot(all(tract_vs_bg$diff == 0))
+
+
+## =======================================================================
+# 2. ID formats & tract code ranges ----
+## =======================================================================
+
+cli::cli_h1('2. IDs')
+
+stopifnot(all(nchar(tract00$GEOID) == 11))
+stopifnot(all(nchar(bg00$GEOID) == 12))
+stopifnot(!anyDuplicated(tract00$GEOID))
+stopifnot(!anyDuplicated(bg00$GEOID))
+
+#' Every block group rolls up to a tract we have, and vice versa
+stopifnot(all(substr(bg00$GEOID, 1, 11) %in% tract00$GEOID))
+stopifnot(all(tract00$GEOID %in% substr(bg00$GEOID, 1, 11)))
+
+#' The 05 script's filters assume 2010 tract numbering (98xxxx special use,
+#' 99xxxx water). Tabulate 2000 codes so we can set the right filters later.
+tract00 |>
+  mutate(
+    tract_code = substr(GEOID, 6, 11),
+    code_range = case_when(
+      tract_code == '000000' ~ '000000',
+      str_starts(tract_code, '99') ~ '99xxxx',
+      str_starts(tract_code, '98') ~ '98xxxx',
+      str_starts(tract_code, '94') ~ '94xxxx',
+      TRUE ~ 'other'
+    )
+  ) |>
+  summarise(
+    n_tracts = n(),
+    n_zero_pop = sum(value == 0),
+    pop = sum(value),
+    .by = code_range
+  ) |>
+  print()
+
+
+## =======================================================================
+# 3. Intersections & block group weights ----
+## =======================================================================
+
+cli::cli_h1('3. Intersections')
+
+stop_if_not_ready(db_path, "01_ingest_*, 01d_copy_water_tables.R and 02_intersect_census_pws.R")
+
+con00 <- dbConnect(duckdb(), db_path, read_only = TRUE)
+con10 <- dbConnect(duckdb(), db_path_2010, read_only = TRUE)
+
+ucmr_pwsids <-
+  haven::read_sas(file.path(shared_dir, 'ucmrcombined_pwscoded.sas7bdat')) |>
+  distinct(PWSID) |>
+  pull()
+
+#' How many UCMR systems intersect at least one tract, by vintage? Should be
+#' near-identical: the water boundaries are the same, only the census changed.
+n_ucmr_pws <- function(con, tbl_name) {
+  tbl(con, tbl_name) |>
+    distinct(PWSID) |>
+    collect() |>
+    filter(PWSID %in% ucmr_pwsids) |>
+    nrow()
+}
+
+cli::cli_alert(
+  'UCMR PWSIDs intersecting tracts | 2000: {n_ucmr_pws(con00, "weighting.us_tract00_pws_v3")} | 2010: {n_ucmr_pws(con10, "weighting.us_tract10_pws_v3")}'
+)
+
+#' After normalisation in 03, a block group's weights should never sum past 1.
+#' Recompute the pre-normalisation weights (share of each block group's area
+#' inside each UCMR system) for BOTH vintages, so 2000 can be judged against
+#' how the original 2010 build behaved.
+#' Drops exact duplicate rows first, matching bg_pws_dedup in 03 (six PWSIDs have
+#' identical repeated rows in the water tables; summing them inflated weights up to ~6.5)
+bg_pws_weights <- function(con, tbl_name, area_col) {
+  tbl(con, tbl_name) |>
+    filter(PWSID %in% ucmr_pwsids) |>
+    distinct(GEOID, PWSID, PWS_Name, overlap_area, !!sym(area_col)) |>
+    summarise(
+      overlap_area = sum(overlap_area, na.rm = TRUE),
+      bg_area = first(!!sym(area_col)),
+      .by = c(GEOID, PWSID, PWS_Name)
+    ) |>
+    mutate(wgt = overlap_area / bg_area) |>
+    collect()
+}
+
+bg_pairs <- list(
+  `2000` = bg_pws_weights(
+    con00,
+    'weighting.us_bg00_group_pws_v3',
+    'block00_group_5070_area'
+  ),
+  `2010` = bg_pws_weights(
+    con10,
+    'weighting.us_bg10_group_pws_v3',
+    'block10_group_5070_area'
+  )
+)
+
+#' One row per block group: total weight and number of UCMR systems touching it
+bg_wgt_sums <-
+  map(bg_pairs, \(dat) {
+    dat |>
+      summarise(wgt_sum = sum(wgt), n_pws = n(), .by = GEOID)
+  })
+
+#' A block group served by a single system can't be more than fully covered by it
+single_system_over_1 <-
+  bg_wgt_sums |>
+  map_int(\(dat) sum(dat$n_pws == 1 & dat$wgt_sum > 1 + 1e-6))
+
+print(single_system_over_1)
+stopifnot(all(single_system_over_1 == 0))
+
+#' 3a. Side-by-side summary. Similar shares over 1 and similar tails = 2000
+#' build is behaving like the original
+bg_wgt_sums |>
+  imap(\(dat, vintage) {
+    dat |>
+      summarise(
+        vintage = vintage,
+        n_bg = n(),
+        n_over_1 = sum(wgt_sum > 1 + 1e-9),
+        pct_over_1 = round(mean(wgt_sum > 1 + 1e-9), 3),
+        median_wgt_sum = round(median(wgt_sum), 3),
+        p99_wgt_sum = round(quantile(wgt_sum, .99), 2),
+        max_wgt_sum = round(max(wgt_sum), 2)
+      )
+  }) |>
+  list_rbind() |>
+  print()
+
+#' 3b. The five most-overlapped block groups in each vintage
+bg_wgt_sums |>
+  imap(\(dat, vintage) {
+    dat |>
+      slice_max(wgt_sum, n = 5) |>
+      mutate(vintage = vintage, .before = 1)
+  }) |>
+  list_rbind() |>
+  print()
+
+#' 3c. Which systems stack up in the single worst 2000 block group?
+worst_bg_00 <- bg_wgt_sums$`2000` |> slice_max(wgt_sum, n = 1) |> pull(GEOID)
+
+cli::cli_alert('Systems overlapping 2000 block group {worst_bg_00}:')
+
+bg_pairs$`2000` |>
+  filter(GEOID == worst_bg_00) |>
+  arrange(desc(wgt)) |>
+  select(PWSID, PWS_Name, wgt) |>
+  print(n = Inf)
+
+dbDisconnect(con00)
+dbDisconnect(con10)
+
+
+## =======================================================================
+# 4. 2000 vs 2010 results ----
+## =======================================================================
+
+cli::cli_h1('4. 2000 vs 2010 results')
+
+results_dir <- here::here('data', 'results')
+
+stop_if_not_ready(
+  file.path(results_dir, 'weighted_tract_level_ucmr_contam_wide_tr2000.csv'),
+  "03_add_population_weights.R"
+)
+
+tract_res <- list(
+  `2000` = read_csv(
+    file.path(results_dir, 'weighted_tract_level_ucmr_contam_wide_tr2000.csv'),
+    col_types = cols(tract_geoid = col_character())
+  ),
+  `2010` = read_csv(
+    file.path(results_dir, 'weighted_tract_level_ucmr_contam_wide.csv'),
+    col_types = cols(tract_geoid = col_character())
+  )
+)
+
+pws_res <- list(
+  `2000` = read_csv(
+    file.path(results_dir, 'weighted_pws_level_ucmr_contam_wide_tr2000.csv')
+  ),
+  `2010` = read_csv(
+    file.path(results_dir, 'weighted_pws_level_ucmr_contam_wide.csv')
+  )
+)
+
+#' 4a. Estimated population served per water system should track closely
+pws_served <-
+  pws_res$`2000` |>
+  select(PWSID, served_pop_00 = served_pop) |>
+  inner_join(
+    pws_res$`2010` |> select(PWSID, served_pop_10 = served_pop, Population_Served_Count),
+    by = 'PWSID'
+  )
+
+cli::cli_alert(
+  'Corr of served pop per PWS, 2000 vs 2010: {round(cor(pws_served$served_pop_00, pws_served$served_pop_10, use = "complete.obs"), 3)}'
+)
+cli::cli_alert(
+  'PWS in 2000 only: {length(setdiff(pws_res$`2000`$PWSID, pws_res$`2010`$PWSID))} | 2010 only: {length(setdiff(pws_res$`2010`$PWSID, pws_res$`2000`$PWSID))}'
+)
+
+#' 4b. Coverage distribution & share of tracts kept at the 50% threshold
+tract_res |>
+  imap(\(dat, vintage) {
+    dat |>
+      summarise(
+        vintage = vintage,
+        n_tracts = n(),
+        cov_p25 = quantile(pws_coverage_proportion, .25, na.rm = TRUE),
+        cov_median = median(pws_coverage_proportion, na.rm = TRUE),
+        cov_p75 = quantile(pws_coverage_proportion, .75, na.rm = TRUE),
+        n_kept_50 = sum(pws_coverage_proportion >= .5, na.rm = TRUE),
+        pct_kept_50 = mean(pws_coverage_proportion >= .5, na.rm = TRUE)
+      )
+  }) |>
+  list_rbind() |>
+  print()
+
+#' 4c. National served-population-weighted mean of each contaminant's median.
+#' Should be close across vintages; big gaps point at a weighting problem.
+national_means <-
+  tract_res |>
+  imap(\(dat, vintage) {
+    dat |>
+      summarise(across(
+        ends_with('_medpws_weighted'),
+        \(x) weighted.mean(x, w = ct_pop_pws, na.rm = TRUE)
+      )) |>
+      pivot_longer(everything(), names_to = 'measure', values_to = vintage)
+  }) |>
+  reduce(full_join, by = 'measure') |>
+  mutate(pct_diff = (`2000` - `2010`) / `2010`) |>
+  arrange(desc(abs(pct_diff)))
+
+print(national_means, n = Inf)
+
+
+## =======================================================================
+# 5. Spot check | Delaware ----
+## =======================================================================
+#' Small state you've already walked through in quarto/de_walkthrough_v2
+
+cli::cli_h1('5. Delaware spot check')
+
+tract_res |>
+  imap(\(dat, vintage) {
+    dat |>
+      filter(str_starts(tract_geoid, '10')) |>
+      summarise(
+        vintage = vintage,
+        n_tracts = n(),
+        tract_pop = sum(tract_total_pop, na.rm = TRUE),
+        pop_served = sum(ct_pop_pws, na.rm = TRUE),
+        median_coverage = median(pws_coverage_proportion, na.rm = TRUE),
+        mean_n_pws = mean(n_pws_ucmr, na.rm = TRUE)
+      )
+  }) |>
+  list_rbind() |>
+  print()
