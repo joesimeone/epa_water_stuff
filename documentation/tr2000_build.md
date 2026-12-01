@@ -68,6 +68,27 @@ when it loads the config. If it says 2010, stop.
 | ✓ | `checks/check_tr2000_build.R` §4–5 | 2000 vs 2010: served pop per PWS, coverage, national means, Delaware. |
 | SAS | `save_sas_files_tr2000.sas` | After review. Writes the `_tr2000` SAS dataset to the shared folder. |
 
+### Covariates
+
+2000 covariates go under `data/covariates_tr2000/` (`covariate_dir` in `_config.R`), not
+`data/covariates/`. `05` reads every CSV under its covariate folder, and `data/` is shared with
+`main`, so a 2000 file in `data/covariates/` would get pulled into the 2010 run.
+
+| Step | Script | Notes |
+|---|---|---|
+| ACS | `code/covariates_prep/get_acs_measures.R` | **2005–2009 5-year ACS** (`year = 2009`), the last release on 2000 tract boundaries, so no crosswalk. Same variables as 2010; median household income is in 2009 dollars. Land area for density from `tigris::tracts(year = 2000)` (`ALAND00`). Needs the Census API key. Writes `data/covariates_tr2000/acs5_2009/acs_2009_covariates_tr2000.csv`. |
+| ✓ | `checks/check_tr2000_build.R` §6 | ACS tract IDs vs the build's tracts, total population, missing values, population-weighted means vs 2006–2010. |
+
+**ACS tracts with no match (decision: leave missing).** The 2005–2009 ACS uses 2009 tract codes,
+which differ from the 2000 codes in a few places: new or merged counties (Broomfield CO 08014 from
+Boulder / Adams; Clifton Forge VA into Alleghany; the AK reorganisations), recoded tracts with the
+same last four digits (several Iowa counties, e.g. Cass `990200` → `190200`; Wilson TX), and a few
+splits (Bibb AL, Dubuque IA). 74 build tracts (~265k people) have no ACS match; after the ≥50%
+coverage filter that's **29 of 47,738 tracts (0.06%, ~126k people)**, which get missing ACS values.
+Not recoded because it's negligible for a national analysis. Note this in the 2000 data dictionary.
+| Smoking | `code/covariates_prep/clean_smoking_prevalence_estimates.R` | County names are still matched to 2010 TIGER counties (the paper's counties are 2010-era), then re-keyed to 2000 county FIPS. Four 2000 counties that were gone by 2010 take their successor's estimate: Clifton Forge city VA 51560 → Alleghany 51005; AK 02201 → 02198, 02232 → 02230, 02280 → 02275 (each AK area's successors share one estimate in the paper). Writes `data/covariates_tr2000/smoking_prevalence/clean_county_smoking_estimates_tr2000.csv` with `GEOID00` / `STATEFP00` as the county key. |
+| ✓ | `checks/check_tr2000_build.R` §7 | Every build tract's county has an estimate; prints the four re-keyed counties. |
+
 `00b_prepare_ucmr_dat.R` isn't needed: 03 used to read its output but never used it,
 so that read was dropped.
 
@@ -86,6 +107,15 @@ so that read was dropped.
   drops exact repeats (`bg_pws_dedup`) before summing, and de-duplicates
   `water_sys_pop_served`. The delivered 2010 data has this bug: see
   [issue #7](https://github.com/joesimeone/epa_water_stuff/issues/7).
+- `_config.R`: adds `covariate_dir` (`data/covariates` for 2010, `data/covariates_tr2000` for 2000).
+- `covariates_prep/get_acs_measures.R` (renamed from `get_tract10_acs_measures.R`): ACS year (2010 / 2009), TIGER land-area columns and
+  output folder follow the vintage. The 2010 output path and columns are unchanged.
+- `covariates_prep/clean_smoking_prevalence_estimates.R`: output folder / name follow the vintage; 2000
+  re-keys to 2000 county FIPS. **Weld County fix (changes 2010 output):** combined county groups were
+  split into 4 fixed columns, which dropped the 5th county of the Adams/Boulder/Broomfield/Jefferson/Weld,
+  CO group. Now uses `separate_longer_delim()`. Re-running for 2010 gives the same 3,142 rows plus
+  Weld County (08123, 19.1). In the delivered 2010 dataset, all 68 Weld County tracts have no
+  smoking value (the only missing smoking values in the file).
 
 ## Parked for later pieces
 
@@ -94,10 +124,11 @@ so that read was dropped.
   tested query in [issue #8](https://github.com/joesimeone/epa_water_stuff/issues/8). Decide before
   delivering the 2000 results.
 
-- **Covariates** (ACS, PM2.5, tree canopy, NDVI, smoking): answers pending.
+- **Covariates** (PM2.5, tree canopy, NDVI): answers pending. ACS and smoking are done (see Covariates above).
   - PM2.5: use your existing crosswalk.
   - HEAT has 2000-tract tree canopy code (`C:\git\nlds\Annual_NLCD\code\02_get_zonal_stats.R` → `mrlc/data/tract00_zonal_stats/`); confirm outputs exist.
-  - Smoking: a few 2000 county codes (Clifton Forge VA 51560; AK 02201, 02232, 02280) aren't in the 2010 county list.
+- **05 smoking join**: 05 renames the county key with `rename(co_geoid = GEOID10)`. The 2000 smoking file's
+  key is `GEOID00`, so use `GEOID{vint}` there.
 - **Arsenic / TTHM** (`code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R`):
   not yet parameterised. It's also missing the duplicate-PWSID fix that 03 has (commit `465f4cb`).
 - **05 tract-type filters**: the 98xxxx / 99xxxx ranges are 2010 conventions. Set the 2000

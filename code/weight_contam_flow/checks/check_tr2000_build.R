@@ -5,6 +5,8 @@
 #'     Section 1-2  after 00_convert_to_geoparquet.R
 #'     Section 3    after 02_intersect_census_pws.R
 #'     Section 4-5  after 03_add_population_weights.R
+#'     Section 6    after code/covariates_prep/get_acs_measures.R
+#'     Section 7    after code/covariates_prep/clean_smoking_prevalence_estimates.R
 #'
 #'   Hard failures use stopifnot(). Comparisons just print, for eyeballing.
 #' ==========================================================================
@@ -334,4 +336,99 @@ tract_res |>
       )
   }) |>
   list_rbind() |>
+  print()
+
+
+## =======================================================================
+# 6. Covariates | ACS 2005-2009 ----
+## =======================================================================
+#' After code/covariates_prep/get_acs_measures.R (vintage 2000).
+#' The 2005-2009 ACS is published on 2000 tracts, so IDs should match the
+#' build's tracts almost exactly.
+
+cli::cli_h1('6. ACS 2005-2009 covariates')
+
+acs_file <- here::here(covariate_dir, 'acs5_2009', 'acs_2009_covariates_tr2000.csv')
+stop_if_not_ready(acs_file, "code/covariates_prep/get_acs_measures.R")
+
+acs00 <- read_csv(acs_file, col_types = cols(GEOID = col_character()))
+
+stopifnot(all(nchar(acs00$GEOID) == 11))
+stopifnot(!anyDuplicated(acs00$GEOID))
+
+cli::cli_alert(
+  'ACS tracts: {nrow(acs00)} | build tracts: {nrow(tract00)} | ACS not in build: {sum(!acs00$GEOID %in% tract00$GEOID)} | build not in ACS: {sum(!tract00$GEOID %in% acs00$GEOID)}'
+)
+
+#' Build tracts missing from the ACS: are they the zero-population ones?
+tract00 |>
+  filter(!GEOID %in% acs00$GEOID) |>
+  summarise(n = n(), n_zero_pop = sum(value == 0), pop = sum(value)) |>
+  print()
+
+#' ACS total population is a 2005-2009 average, so expect ~300M (vs 281M in 2000)
+cli::cli_alert(
+  'ACS total population: {format(sum(acs00$race_totalE, na.rm = TRUE), big.mark = ",")}'
+)
+
+#' Missing values by measure (small tracts have suppressed / NA estimates)
+acs00 |>
+  summarise(across(
+    c(RACE_WHITENH, POV_ALLAGE, MEDHHINC, PCT_HSPLUS, POP_DENSITY_SQKM),
+    \(x) sum(is.na(x) | is.infinite(x))
+  )) |>
+  print()
+
+#' Population-weighted means should be close to the 2010 file's
+acs10 <- read_csv(
+  here::here('data', 'covariates', 'acs5_2010', 'acs_2010_covariates.csv'),
+  col_types = cols(GEOID = col_character())
+)
+
+list(`2005-09` = acs00, `2006-10` = acs10) |>
+  imap(\(dat, rel) {
+    dat |>
+      summarise(
+        release = rel,
+        n_tracts = n(),
+        across(
+          c(RACE_WHITENH, RACE_BLACKNH, RACE_HISP, POV_ALLAGE, PCT_HSPLUS),
+          \(x) weighted.mean(x, w = race_totalE, na.rm = TRUE)
+        ),
+        median_hhinc = median(MEDHHINC, na.rm = TRUE)
+      )
+  }) |>
+  list_rbind() |>
+  print(width = Inf)
+
+
+## =======================================================================
+# 7. Covariates | County smoking prevalence ----
+## =======================================================================
+#' After code/covariates_prep/clean_smoking_prevalence_estimates.R (vintage 2000).
+#' Every build tract's county should have an estimate.
+
+cli::cli_h1('7. Smoking prevalence (county)')
+
+smoking_file <- here::here(
+  covariate_dir,
+  'smoking_prevalence',
+  'clean_county_smoking_estimates_tr2000.csv'
+)
+stop_if_not_ready(smoking_file, "code/covariates_prep/clean_smoking_prevalence_estimates.R")
+
+smoking00 <- read_csv(smoking_file, col_types = cols(GEOID00 = col_character()))
+
+stopifnot(!anyDuplicated(smoking00$GEOID00))
+stopifnot(!anyNA(smoking00$smoking_prev))
+
+n_tracts_no_smoking <- sum(!substr(tract00$GEOID, 1, 5) %in% smoking00$GEOID00)
+cli::cli_alert(
+  'Counties: {nrow(smoking00)} | build tracts with no county estimate: {n_tracts_no_smoking}'
+)
+stopifnot(n_tracts_no_smoking == 0)
+
+#' The four 2000-only counties, filled from their 2010 successors
+smoking00 |>
+  filter(GEOID00 %in% c('51560', '02201', '02232', '02280')) |>
   print()
