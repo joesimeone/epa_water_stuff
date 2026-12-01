@@ -61,7 +61,7 @@ to prevent denominator inflation.
 
 | Covariate | Geography | Source | Time Period | Prep Script |
 |-----------|-----------|--------|-------------|-------------|
-| Race/ethnicity (% NH-White, NH-Black, NH-Asian, Hispanic, NH-Multiple, NH-Other) | Tract | ACS 5-year (2006–2010, midpoint 2008) via `{tidycensus}` | 2010 | `code/covariates_prep/get_tract10_acs_measures.R` |
+| Race/ethnicity (% NH-White, NH-Black, NH-Asian, Hispanic, NH-Multiple, NH-Other) | Tract | ACS 5-year (2006–2010, midpoint 2008) via `{tidycensus}` | 2010 | `code/covariates_prep/get_acs_measures.R` |
 | Poverty rate (all ages) | Tract | ACS 5-year | 2010 | same |
 | Median household income | Tract | ACS 5-year | 2010 | same |
 | % high school graduate or higher (25+) | Tract | ACS 5-year | 2010 | same |

@@ -18,6 +18,7 @@
 #'   db_path              DuckDB file for this vintage
 #'   db_path_2010         the original 2010 DuckDB (source of water system tables)
 #'   out_sfx              suffix for result files ("" for 2010, "_tr2000" for 2000)
+#'   covariate_dir        root folder for covariate CSVs read by 05
 #'   write_shared_outputs whether scripts may write to Anneclaire's OneDrive.
 #'                        FALSE for 2000 until results are reviewed.
 #' ==========================================================================
@@ -47,6 +48,16 @@ db_path <-
   }
 
 out_sfx <- if (census_vintage == "2010") "" else stringr::str_glue("_tr{census_vintage}")
+
+#' Covariate CSVs. 05 reads every CSV under this folder, and data/ is shared
+#' between the main checkout and the tract2000 worktree, so 2000 covariates get
+#' their own root. Otherwise the 2010 run of 05 would pick them up too.
+covariate_dir <-
+  if (census_vintage == "2010") {
+    "data/covariates"
+  } else {
+    stringr::str_glue("data/covariates_tr{census_vintage}")
+  }
 
 #' Keep 2000 results local until they've been reviewed
 write_shared_outputs <- census_vintage == "2010"

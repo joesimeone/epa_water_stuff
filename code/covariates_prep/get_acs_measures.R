@@ -1,5 +1,14 @@
-#' PURPOSE: Collect tract level covariates from 2010
-#' 5-year ACS (Middle point = 2008, 1st year MDAC)
+#' PURPOSE: Collect tract level covariates from the 5-year ACS
+#'
+#' Census vintage comes from code/weight_contam_flow/_config.R:
+#'   2010 tracts: 2006-2010 ACS (year = 2010, midpoint 2008, 1st year MDAC)
+#'   2000 tracts: 2005-2009 ACS (year = 2009, midpoint 2007). This is the last
+#'                5-year ACS published on 2000 tract boundaries, so no crosswalk.
+#'                Median household income is in 2009 dollars, not 2010.
+#' Variable codes and definitions are the same in both releases.
+#'
+#' Needs a Census API key (CENSUS_API_KEY). RStudio reads it from .Renviron;
+#' from Rscript, load it first (see documentation/tr2000_build.md).
 #'
 #' Covariates Include:
 #'   1. Population Density Per SQKM
@@ -12,6 +21,15 @@
 library(tidycensus)
 library(tidyverse)
 library(sf)
+
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
+#' 5-year ACS release that sits on this vintage's tract boundaries
+acs_year <- if (census_vintage == "2010") 2010 else 2009
+
+cli::cli_alert_info(
+  'ACS 5-year ending {acs_year} on {census_vintage} tracts -> {covariate_dir}'
+)
 
 
 ## =====================================================
@@ -81,7 +99,7 @@ tract_vars <- map(state_args, \(state) {
     state = state,
     geography = "tract",
     variables = all_vars,
-    year = 2010,
+    year = acs_year,
     survey = "acs5",
     output = "wide" # one column per variable
   )
@@ -141,31 +159,45 @@ tract_covariates <-
 # 4 - Tack on Population Density per sqkm est ----
 ## =======================================================================
 
+#' TIGER/Line tract land area for this vintage. The ID / area columns carry the
+#' vintage suffix: GEOID10 / ALAND10 for 2010, CTIDFP00 / ALAND00 for 2000.
+tigris_id_col <- if (census_vintage == "2010") "GEOID10" else "CTIDFP00"
+aland_col <- str_glue("ALAND{vint}")
+
 tract_areas <- map(state_args, \(state_abb) {
   cli::cli_alert('importing {state_abb}:')
 
-  tigris::tracts(state = state_abb, year = 2010) |>
+  tigris::tracts(state = state_abb, year = as.numeric(census_vintage)) |>
     sf::st_drop_geometry()
 }) |>
-  list_rbind()
+  list_rbind() |>
+  select(GEOID = !!sym(tigris_id_col), !!sym(aland_col))
 
+#' Every ACS tract should have a land area. Unmatched IDs would mean the ACS
+#' and TIGER tract vintages don't line up.
+n_no_area <- sum(!tract_covariates$GEOID %in% tract_areas$GEOID)
+if (n_no_area > 0) {
+  cli::cli_alert_warning('{n_no_area} ACS tracts have no TIGER land area')
+} else {
+  cli::cli_alert_success('All {nrow(tract_covariates)} ACS tracts matched a land area')
+}
 
 tract_covariates <-
   tract_covariates |>
-  left_join(
-    tract_areas |> select(GEOID10, ALAND10),
-    by = c('GEOID' = 'GEOID10')
-  ) |>
-  mutate(POP_DENSITY_SQKM = race_totalE / (ALAND10 / 1e6))
+  left_join(tract_areas, by = 'GEOID') |>
+  mutate(POP_DENSITY_SQKM = race_totalE / (!!sym(aland_col) / 1e6))
 
 
 ## =================================================
 # Write tract demographic covariates ----
 ## =================================================
+#' 2010: data/covariates/acs5_2010/acs_2010_covariates.csv (unchanged)
+#' 2000: data/covariates_tr2000/acs5_2009/acs_2009_covariates_tr2000.csv
 
-fs::dir_create('data/covariates/acs5_2010')
+acs_out_dir <- here::here(covariate_dir, str_glue('acs5_{acs_year}'))
+fs::dir_create(acs_out_dir)
 
 write_csv(
   tract_covariates,
-  'data/covariates/acs5_2010/acs_2010_covariates.csv'
+  file.path(acs_out_dir, str_glue('acs_{acs_year}_covariates{out_sfx}.csv'))
 )
