@@ -78,6 +78,12 @@ when it loads the config. If it says 2010, stop.
 |---|---|---|
 | ACS | `code/covariates_prep/get_acs_measures.R` | **2005–2009 5-year ACS** (`year = 2009`), the last release on 2000 tract boundaries, so no crosswalk. Same variables as 2010; median household income is in 2009 dollars. Land area for density from `tigris::tracts(year = 2000)` (`ALAND00`). Needs the Census API key. Writes `data/covariates_tr2000/acs5_2009/acs_2009_covariates_tr2000.csv`. |
 | ✓ | `checks/check_tr2000_build.R` §6 | ACS tract IDs vs the build's tracts, total population, missing values, population-weighted means vs 2006–2010. |
+| Smoking | `code/covariates_prep/clean_smoking_prevalence_estimates.R` | County names are still matched to 2010 TIGER counties (the paper's counties are 2010-era), then re-keyed to 2000 county FIPS. Four 2000 counties that were gone by 2010 take their successor's estimate: Clifton Forge city VA 51560 → Alleghany 51005; AK 02201 → 02198, 02232 → 02230, 02280 → 02275 (each AK area's successors share one estimate in the paper). Writes `data/covariates_tr2000/smoking_prevalence/clean_county_smoking_estimates_tr2000.csv` with `GEOID00` / `STATEFP00` as the county key. |
+| ✓ | `checks/check_tr2000_build.R` §7 | Every build tract's county has an estimate; prints the four re-keyed counties. |
+| PM2.5 | `code/covariates_prep/crosswalk_pm25_tract00.R` | 2008 annual means on 2010 tracts (`data/covariates/pm25_downscaler/pm25_2008_tract10.csv`) moved to 2000 tracts with the HEAT study's population-weighted crosswalk (`w_avg`, copied once from `prepare_heat_study_dat/data_prep/geo/` to `data/source_data/crosswalks/xwalk_tract10_tract00_pop.parquet`). Same reweighting as HEAT's `02_reweight_aq_values.R`: `sum(x * w_avg) / sum(w_avg where x isn't missing)`. Writes `data/covariates_tr2000/pm25_downscaler/pm25_2008_tract00.csv` (`GEOID00`, `mean_pm25_value`, `mean_pm25_sd`, `pm25_w_coverage`). CONUS only, as in 2010. |
+| ✓ | `checks/check_tr2000_build.R` §8 | CONUS tracts with a value (64,965 of 64,999), same-ID tracts unchanged vs 2010, population-weighted mean (11.06 vs 11.01 µg/m³). |
+| Tree canopy | `code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R` | Needs the shared drive. CONUS: HEAT's `mrlc/data/tract00_zonal_stats/tree_canopy` (zonal means computed on 2000 tracts; 64,878 tracts per year), filtered to 2008; `valid_frac` dropped to match the 2010 columns. AK / HI: the same 2008 USFS rasters as 2010 (`00_get_alaska_hi_tree_can.R`, unchanged), zonal means on `tigris::tracts(year = 2000)`. Writes `data/covariates_tr2000/mlrc_land_cover/tract00_tree_canopy_08.csv` (`GEOID00`, `tree_can`, `measure`, `year`, `st_fips`). |
+| ✓ | `checks/check_tr2000_build.R` §9 | Build tracts with no row / no value by region, population-weighted mean vs 2010, same-ID tract agreement. |
 
 **ACS tracts with no match (decision: leave missing).** The 2005–2009 ACS uses 2009 tract codes,
 which differ from the 2000 codes in a few places: new or merged counties (Broomfield CO 08014 from
@@ -86,8 +92,13 @@ same last four digits (several Iowa counties, e.g. Cass `990200` → `190200`; W
 splits (Bibb AL, Dubuque IA). 74 build tracts (~265k people) have no ACS match; after the ≥50%
 coverage filter that's **29 of 47,738 tracts (0.06%, ~126k people)**, which get missing ACS values.
 Not recoded because it's negligible for a national analysis. Note this in the 2000 data dictionary.
-| Smoking | `code/covariates_prep/clean_smoking_prevalence_estimates.R` | County names are still matched to 2010 TIGER counties (the paper's counties are 2010-era), then re-keyed to 2000 county FIPS. Four 2000 counties that were gone by 2010 take their successor's estimate: Clifton Forge city VA 51560 → Alleghany 51005; AK 02201 → 02198, 02232 → 02230, 02280 → 02275 (each AK area's successors share one estimate in the paper). Writes `data/covariates_tr2000/smoking_prevalence/clean_county_smoking_estimates_tr2000.csv` with `GEOID00` / `STATEFP00` as the county key. |
-| ✓ | `checks/check_tr2000_build.R` §7 | Every build tract's county has an estimate; prints the four re-keyed counties. |
+
+**PM2.5 is crosswalked, not native.** Unlike ACS, smoking and (planned) tree canopy, the 2008
+downscaler output is only on 2010 tracts, so it is moved onto 2000 tracts with the HEAT study's
+population-weighted crosswalk. Say this in the methods. The HEAT study's own 2000-tract file
+(`seasonal_aq_covars_00tract.parquet`) wasn't used because it only has astronomical winter and summer
+means, while this dataset uses the full-year 2008 mean. 34 CONUS tracts get no value (every 2010 piece
+lacks downscaler data); 111 have partial coverage (`pm25_w_coverage` < 1, mostly tiny slivers).
 
 `00b_prepare_ucmr_dat.R` isn't needed: 03 used to read its output but never used it,
 so that read was dropped.
@@ -124,9 +135,7 @@ so that read was dropped.
   tested query in [issue #8](https://github.com/joesimeone/epa_water_stuff/issues/8). Decide before
   delivering the 2000 results.
 
-- **Covariates** (PM2.5, tree canopy, NDVI): answers pending. ACS and smoking are done (see Covariates above).
-  - PM2.5: use your existing crosswalk.
-  - HEAT has 2000-tract tree canopy code (`C:\git\nlds\Annual_NLCD\code\02_get_zonal_stats.R` → `mrlc/data/tract00_zonal_stats/`); confirm outputs exist.
+- **Covariates** (NDVI): answer pending. ACS, smoking, PM2.5 and tree canopy are set up (see Covariates above).
 - **05 smoking join**: 05 renames the county key with `rename(co_geoid = GEOID10)`. The 2000 smoking file's
   key is `GEOID00`, so use `GEOID{vint}` there.
 - **Arsenic / TTHM** (`code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R`):

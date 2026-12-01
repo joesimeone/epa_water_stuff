@@ -7,6 +7,8 @@
 #'     Section 4-5  after 03_add_population_weights.R
 #'     Section 6    after code/covariates_prep/get_acs_measures.R
 #'     Section 7    after code/covariates_prep/clean_smoking_prevalence_estimates.R
+#'     Section 8    after code/covariates_prep/crosswalk_pm25_tract00.R
+#'     Section 9    after code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R
 #'
 #'   Hard failures use stopifnot(). Comparisons just print, for eyeballing.
 #' ==========================================================================
@@ -432,3 +434,92 @@ stopifnot(n_tracts_no_smoking == 0)
 smoking00 |>
   filter(GEOID00 %in% c('51560', '02201', '02232', '02280')) |>
   print()
+
+
+## =======================================================================
+# 8. Covariates | PM2.5 (2008 annual, crosswalked) ----
+## =======================================================================
+#' After code/covariates_prep/crosswalk_pm25_tract00.R. The downscaler covers
+#' the contiguous US only, so AK / HI have no PM2.5 (as in 2010).
+
+cli::cli_h1('8. PM2.5 (2008 annual, crosswalked from 2010 tracts)')
+
+pm25_file <- here::here(covariate_dir, 'pm25_downscaler', 'pm25_2008_tract00.csv')
+stop_if_not_ready(pm25_file, "code/covariates_prep/crosswalk_pm25_tract00.R")
+
+pm25_00 <- read_csv(pm25_file, col_types = cols(GEOID00 = col_character()))
+pm25_10 <- read_csv(
+  here::here('data', 'covariates', 'pm25_downscaler', 'pm25_2008_tract10.csv'),
+  col_types = cols(GEOID10 = col_character())
+)
+
+stopifnot(!anyDuplicated(pm25_00$GEOID00))
+
+conus00 <- tract00 |> filter(!substr(GEOID, 1, 2) %in% c('02', '15'))
+cli::cli_alert(
+  'CONUS build tracts: {nrow(conus00)} | with PM2.5: {sum(conus00$GEOID %in% pm25_00$GEOID00[!is.na(pm25_00$mean_pm25_value)])} | partial coverage (< 1): {sum(pm25_00$pm25_w_coverage < 0.999)}'
+)
+
+#' Tracts that didn't change (same ID in both) should keep the 2010 value
+unchanged <-
+  pm25_00 |>
+  inner_join(pm25_10, by = c('GEOID00' = 'GEOID10'), suffix = c('_00', '_10')) |>
+  filter(pm25_w_coverage > 0.9999)
+cli::cli_alert(
+  'Same-ID tracts: {nrow(unchanged)} | median abs diff vs 2010: {signif(median(abs(unchanged$mean_pm25_value_00 - unchanged$mean_pm25_value_10)), 3)}'
+)
+
+#' Population-weighted national mean should be close across vintages
+cli::cli_alert(
+  'Pop-weighted mean PM2.5 | 2000 tracts: {round(weighted.mean(pm25_00$mean_pm25_value, conus00$value[match(pm25_00$GEOID00, conus00$GEOID)], na.rm = TRUE), 3)} | 2010 tracts: {round(weighted.mean(pm25_10$mean_pm25_value, tract10$value[match(pm25_10$GEOID10, tract10$GEOID)], na.rm = TRUE), 3)}'
+)
+
+
+## =======================================================================
+# 9. Covariates | Tree canopy (2008) ----
+## =======================================================================
+#' After code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R.
+#' CONUS from HEAT's tract00 zonal stats; AK / HI from zonal stats on 2000
+#' tracts. The AK raster only covers Southeast Alaska, so most AK tracts are
+#' NA (same as 2010).
+
+cli::cli_h1('9. Tree canopy (2008)')
+
+tc_file <- here::here(covariate_dir, 'mlrc_land_cover', 'tract00_tree_canopy_08.csv')
+stop_if_not_ready(tc_file, "code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R")
+
+tc00 <- read_csv(tc_file, col_types = cols(GEOID00 = col_character()))
+tc10 <- read_csv(
+  here::here('data', 'covariates', 'mlrc_land_cover', 'tract10_tree_canopy_08.csv'),
+  col_types = cols(GEOID10 = col_character())
+)
+
+stopifnot(!anyDuplicated(tc00$GEOID00))
+stopifnot(all(tc00$year == 2008))
+
+#' Build tracts with no row / no value, by region, with population
+tract00 |>
+  mutate(
+    region = if_else(substr(GEOID, 1, 2) %in% c('02', '15'), substr(GEOID, 1, 2), 'CONUS'),
+    in_file = GEOID %in% tc00$GEOID00,
+    has_value = GEOID %in% tc00$GEOID00[!is.na(tc00$tree_can)]
+  ) |>
+  summarise(
+    n = n(),
+    no_row = sum(!in_file),
+    no_row_pop = sum(value[!in_file]),
+    no_value = sum(!has_value),
+    .by = region
+  ) |>
+  print()
+
+#' Population-weighted mean canopy, CONUS, vs 2010
+cli::cli_alert(
+  'Pop-weighted mean tree canopy (CONUS) | 2000 tracts: {round(weighted.mean(tc00$tree_can, tract00$value[match(tc00$GEOID00, tract00$GEOID)], na.rm = TRUE), 2)} | 2010 tracts: {round(weighted.mean(tc10$tree_can, tract10$value[match(tc10$GEOID10, tract10$GEOID)], na.rm = TRUE), 2)}'
+)
+
+#' Same-ID tracts should be close (both are zonal means on near-identical shapes)
+same_id <- inner_join(tc00, tc10, by = c('GEOID00' = 'GEOID10'), suffix = c('_00', '_10'))
+cli::cli_alert(
+  'Same-ID tracts: {nrow(same_id)} | correlation: {round(cor(same_id$tree_can_00, same_id$tree_can_10, use = "complete.obs"), 3)} | median abs diff: {round(median(abs(same_id$tree_can_00 - same_id$tree_can_10), na.rm = TRUE), 3)}'
+)
