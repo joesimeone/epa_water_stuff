@@ -10,6 +10,18 @@ water system (PWS) service area boundaries and 2010 census block groups.
 
 The final analysis-ready dataset is produced by `code/weight_contam_flow/05_combine_covars.R`.
 
+## Versions and census years
+
+| Build | Files | Notes |
+|-------|-------|-------|
+| 2010 v1 | no suffix (e.g. `ucmr_tract_exposure_covariates.csv`) | Delivered July 2026. Frozen; code at git tag `2010-v1`. |
+| 2010 v2 | `_v2` (SAS: `wtd_tract_ucmr_contam_v2`, `wtd_pws_ucmr_contam_v2`, `ucmr_tract_exp_covars_v2`) | v1 plus fixes for duplicate PWSIDs (#7), missed block group intersections (#8), Weld County smoking, and the UCMR 5 `_5_5` column names. Use for new work. Code at git tag `2010-v2`. |
+| 2000 | `_tr2000` | Same method on 2000 block groups and tracts. See `documentation/tr2000_build.md`. |
+
+Scripts build 2010 v2 by default. For the 2000 build, run `Sys.setenv(CENSUS_VINTAGE = "2000")` once
+per R session before sourcing any script. What changed from v1 and the run order:
+`documentation/v2_changes.md`. Variable definitions: `ucmr_tract_analytic_data_dictionary.csv`.
+
 ## Pipeline Summary
 
 | Step | Script | Purpose |
@@ -17,6 +29,7 @@ The final analysis-ready dataset is produced by `code/weight_contam_flow/05_comb
 | 0a | `00_convert_to_geoparquet.R` | Convert spatial inputs to geoparquet for DuckDB |
 | 1 | `01_ingest_shapefiles_duckdb.R`, `01_ingest_AK_HI_duckdb.R`, `01c_ingest_ntncs.R` | Load census and PWS shapefiles into DuckDB |
 | 2 | `02_intersect_census_pws.R` | Compute geometric intersection of census block groups and PWS boundaries in DuckDB |
+| 2a | `02a_reset_block_group_tables.R` | Only for a rebuild after the #8 fix: copies the 2010 v1 DB to its `_v2` file (2010) and drops the block group tables so `02` rebuilds them from the tract intersections. Run before `02`. |
 | 3 | `03_add_population_weights.R` | Areal interpolation and population weighting (see details below); writes `weighted_tract_level_ucmr_contam_wide.csv` and `weighted_pws_level_ucmr_contam_wide.csv` |
 | 4 | `04_tidy_results_data.R` | Pivot weighted data to long format; add contaminant group labels and state crosswalks (Used for Shiny app out of project) |
 | 5 | `05_combine_covars.R` | Apply coverage and tract-type filters; join tract- and county-level covariates; produce the final analysis dataset |

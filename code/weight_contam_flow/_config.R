@@ -4,26 +4,33 @@
 #'   names, the DuckDB file, and output file names all follow from one setting.
 #'
 #' HOW TO USE:
-#'   !! On the tract2000 branch the default is 2000, so scripts run the 2000
-#'   !! build without any setup. FLIP BACK TO "2010" BEFORE MERGING INTO MAIN.
+#'   The default is 2010 (v2). To run the 2000 build instead, set the
+#'   environment variable before sourcing any script (once per R session):
 #'
-#'   To run the original 2010 build instead, set the environment variable
-#'   before sourcing any script:
+#'     Sys.setenv(CENSUS_VINTAGE = "2000")
 #'
-#'     Sys.setenv(CENSUS_VINTAGE = "2010")
+#' 2010 v1 vs v2:
+#'   The delivered 2010 dataset (v1) has bugs #7, #8 and the Weld County smoking
+#'   gap. The code here always builds v2 (the fixed version) for 2010: its own
+#'   DuckDB copy and "_v2" file names, so no v1 file is ever overwritten. v1
+#'   is the preserved files plus main's code at the time of delivery. See
+#'   documentation/v2_changes.md.
 #'
 #' WHAT IT DEFINES:
 #'   census_vintage       "2000" or "2010"
 #'   vint                 two-digit suffix used in table / column names ("00" / "10")
-#'   db_path              DuckDB file for this vintage
-#'   db_path_2010         the original 2010 DuckDB (source of water system tables)
-#'   out_sfx              suffix for result files ("" for 2010, "_tr2000" for 2000)
+#'   db_path              DuckDB file this run reads and writes
+#'   db_path_2010_v1      the delivered 2010 DuckDB. Never written: source of the
+#'                        2010 v2 copy and of the water system tables for 2000
+#'   out_sfx              suffix for result files ("_v2" for 2010, "_tr2000" for 2000)
 #'   covariate_dir        root folder for covariate CSVs read by 05
+#'   covariate_files      the exact CSVs 05 joins, relative to covariate_dir,
+#'                        in join (and column) order
 #'   write_shared_outputs whether scripts may write to Anneclaire's OneDrive.
-#'                        FALSE for 2000 until results are reviewed.
+#'                        FALSE for both until results are reviewed.
 #' ==========================================================================
 
-census_vintage <- Sys.getenv("CENSUS_VINTAGE", unset = "2000") # TODO: back to "2010" before merging
+census_vintage <- Sys.getenv("CENSUS_VINTAGE", unset = "2010") # set "2000" for the _tr2000 build
 
 if (!census_vintage %in% c("2000", "2010")) {
   stop(
@@ -35,23 +42,23 @@ if (!census_vintage %in% c("2000", "2010")) {
 
 vint <- substr(census_vintage, 3, 4)
 
-#' The 2010 DB keeps its original name so nothing about the 2010 build moves.
-#' The 2000 build gets its own file: a leftover hardcoded 2010 table name then
+#' The delivered 2010 DB keeps its name and is only ever opened read-only.
+#' 2010 v2 runs on a copy (made by 02a_reset_block_group_tables.R).
+#' The 2000 build has its own file: a leftover hardcoded 2010 table name then
 #' fails loudly ("table not found") instead of silently mixing vintages.
-db_path_2010 <- "data/tract_water_system_db.duckdb"
+db_path_2010_v1 <- "data/tract_water_system_db.duckdb"
 
 db_path <-
   if (census_vintage == "2010") {
-    db_path_2010
+    "data/tract_water_system_db_v2.duckdb"
   } else {
     stringr::str_glue("data/tract{vint}_water_system_db.duckdb")
   }
 
-out_sfx <- if (census_vintage == "2010") "" else stringr::str_glue("_tr{census_vintage}")
+out_sfx <- if (census_vintage == "2010") "_v2" else stringr::str_glue("_tr{census_vintage}")
 
-#' Covariate CSVs. 05 reads every CSV under this folder, and data/ is shared
-#' between the main checkout and the tract2000 worktree, so 2000 covariates get
-#' their own root. Otherwise the 2010 run of 05 would pick them up too.
+#' Covariate CSVs. data/ is shared between the main checkout and the tract2000
+#' worktree, so 2000 covariates get their own root.
 covariate_dir <-
   if (census_vintage == "2010") {
     "data/covariates"
@@ -59,8 +66,32 @@ covariate_dir <-
     stringr::str_glue("data/covariates_tr{census_vintage}")
   }
 
-#' Keep 2000 results local until they've been reviewed
-write_shared_outputs <- census_vintage == "2010"
+#' 05 joins exactly these files, in this order (which sets the column order).
+#' For 2010, arsenic / TTHM and smoking are the _v2 files (#7 / #8 and the
+#' Weld County fix); the v1 files sit next to them and are never read.
+covariate_files <-
+  if (census_vintage == "2010") {
+    c(
+      "acs5_2010/acs_2010_covariates.csv",
+      "epa_6yr_review/weighted_tract_level_syr6_contam_wide_v2.csv",
+      "mlrc_land_cover/tract10_tree_canopy_08.csv",
+      "nvdi/tract2010_L5L7C2L2_NDVI_mean_median_max_2008_watermask (1).csv",
+      "pm25_downscaler/pm25_2008_tract10.csv",
+      "smoking_prevalence/clean_county_smoking_estimates_v2.csv"
+    )
+  } else {
+    c(
+      "acs5_2009/acs_2009_covariates_tr2000.csv",
+      "epa_6yr_review/weighted_tract_level_syr6_contam_wide_tr2000.csv",
+      "mlrc_land_cover/tract00_tree_canopy_08.csv",
+      "ndvi/tract2000_L5L7C2L2_NDVI_mean_median_max_2008_watermask.csv",
+      "pm25_downscaler/pm25_2008_tract00.csv",
+      "smoking_prevalence/clean_county_smoking_estimates_tr2000.csv"
+    )
+  }
+
+#' Keep results local until they've been reviewed (2010 v2 and 2000)
+write_shared_outputs <- FALSE
 
 #' Shared OneDrive folder for deliverables
 shared_dir <-

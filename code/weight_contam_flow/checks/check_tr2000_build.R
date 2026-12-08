@@ -39,6 +39,15 @@ stop_if_not_ready <- function(path, needs) {
   }
 }
 
+#' 2010 comparison files: the fixed v2 file once it exists (same bugs fixed as
+#' 2000: #7, #8, Weld County), otherwise the delivered v1 file. Says which.
+path_2010 <- function(v1) {
+  v2 <- str_replace(v1, "(\\.[a-z]+)$", "_v2\\1")
+  use <- if (file.exists(here::here(v2))) v2 else v1
+  cli::cli_alert_info("2010 comparison: {basename(use)}")
+  here::here(use)
+}
+
 #' Geoparquet metadata trips up duckdb's read_parquet, so use arrow and skip geometry
 read_pop <- function(path) {
   arrow::read_parquet(path, col_select = c("GEOID", "value")) |>
@@ -124,7 +133,7 @@ cli::cli_h1('3. Intersections')
 stop_if_not_ready(db_path, "01_ingest_*, 01d_copy_water_tables.R and 02_intersect_census_pws.R")
 
 con00 <- dbConnect(duckdb(), db_path, read_only = TRUE)
-con10 <- dbConnect(duckdb(), db_path_2010, read_only = TRUE)
+con10 <- dbConnect(duckdb(), path_2010(db_path_2010_v1), read_only = TRUE)
 
 ucmr_pwsids <-
   haven::read_sas(file.path(shared_dir, 'ucmrcombined_pwscoded.sas7bdat')) |>
@@ -254,7 +263,7 @@ tract_res <- list(
     col_types = cols(tract_geoid = col_character())
   ),
   `2010` = read_csv(
-    file.path(results_dir, 'weighted_tract_level_ucmr_contam_wide.csv'),
+    path_2010('data/results/weighted_tract_level_ucmr_contam_wide.csv'),
     col_types = cols(tract_geoid = col_character())
   )
 )
@@ -264,7 +273,7 @@ pws_res <- list(
     file.path(results_dir, 'weighted_pws_level_ucmr_contam_wide_tr2000.csv')
   ),
   `2010` = read_csv(
-    file.path(results_dir, 'weighted_pws_level_ucmr_contam_wide.csv')
+    path_2010('data/results/weighted_pws_level_ucmr_contam_wide.csv')
   )
 )
 
@@ -546,7 +555,7 @@ stop_if_not_ready(syr_file, "code/epa_6yr_treview/derive_tract_weighted_syr_esti
 
 syr00 <- read_csv(syr_file, col_types = cols(tract_geoid = col_character()))
 syr10 <- read_csv(
-  here::here('data', 'covariates', 'epa_6yr_review', 'weighted_tract_level_syr6_contam_wide.csv'),
+  path_2010('data/covariates/epa_6yr_review/weighted_tract_level_syr6_contam_wide.csv'),
   col_types = cols(tract_geoid = col_character())
 )
 
@@ -559,7 +568,7 @@ stopifnot(isTRUE(all.equal(
 cli::cli_alert_success('Same tracts and served population as the 2000 UCMR results')
 
 #' Served-population-weighted means, missing values and detection shares.
-#' (The 2010 file still has the #7 duplicate bug in 76 tracts; negligible here.)
+#' (The 2010 v1 file still has the #7 duplicate bug in 76 tracts; v2 doesn't.)
 list(`2000` = syr00, `2010` = syr10) |>
   imap(\(dat, vintage) {
     dat |>
@@ -669,11 +678,11 @@ stop_if_not_ready(fin_file, "code/weight_contam_flow/05_combine_covars.R")
 
 fin00 <- read_csv(fin_file, col_types = cols(tract_geoid = col_character(), co_geoid = col_character()))
 fin10 <- read_csv(
-  here::here('data', 'results', 'ucmr_tract_exposure_covariates.csv'),
+  path_2010('data/results/ucmr_tract_exposure_covariates.csv'),
   col_types = cols(tract_geoid = col_character(), co_geoid = col_character())
 )
-#' The delivered 2010 file has doubled UCMR 5 suffixes (fts62_5_5 etc.) from an
-#' interactive re-run; 05 now gives fts62_5.
+#' The delivered 2010 (v1) file has doubled UCMR 5 suffixes (fts62_5_5 etc.)
+#' from an interactive re-run; 05 now gives fts62_5. No-op for v2.
 names(fin10) <- str_replace(names(fin10), '_5_5', '_5')
 
 stopifnot(!anyDuplicated(fin00$tract_geoid))

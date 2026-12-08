@@ -27,7 +27,8 @@
 #'
 #'   Census vintage comes from code/weight_contam_flow/_config.R (same weighting
 #'   as 03_add_population_weights.R, including its duplicate-PWSID fix, #7):
-#'     2010 -> data/covariates/epa_6yr_review/weighted_tract_level_syr6_contam_wide.csv
+#'     2010 -> data/covariates/epa_6yr_review/weighted_tract_level_syr6_contam_wide_v2.csv
+#'             (v2; the delivered v1 file without _v2 is never overwritten)
 #'     2000 -> data/covariates_tr2000/epa_6yr_review/weighted_tract_level_syr6_contam_wide_tr2000.csv
 #'   The PWS-level arsenic / TTHM medians are the same for both vintages.
 #' =======================================================================

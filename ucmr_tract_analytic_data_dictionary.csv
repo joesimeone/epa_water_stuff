@@ -1,5 +1,5 @@
 variable,type,description,source,geography
-tract_geoid,character (11-digit FIPS),2010 Census tract identifier,Census / derived,tract
+tract_geoid,character (11-digit FIPS),Census tract identifier (2010 tracts; 2000 tracts in the _tr2000 build),Census / derived,tract
 dcpa_medcws_weighted,numeric,Population-weighted median DCPA (pesticide) concentration across cws samples,UCMR (script 03),tract
 dcpa_maxcws_weighted,numeric,Population-weighted max DCPA concentration across cws samples,UCMR (script 03),tract
 perchlorate_medcws_weighted,numeric,Population-weighted median perchlorate concentration,UCMR (script 03),tract
@@ -27,14 +27,14 @@ pfos_3_maxcws_weighted,numeric,Population-weighted max PFOS (UCMR3) concentratio
 pfasany_3_sumcwsmed_weighted,numeric,Population-weighted sum of all PFAS medians (UCMR3),UCMR (script 03),tract
 pfasany_3_sumcwsmax_weighted,numeric,Population-weighted sum of all PFAS maxes (UCMR3),UCMR (script 03),tract
 pfospfoa_3_sumcwsmax_weighted,numeric,Population-weighted sum of PFOS+PFOA max values (UCMR3),UCMR (script 03),tract
-pfba_medcws_weighted,numeric,Population-weighted median PFBA concentration,UCMR (script 03),tract
-pfba_maxcws_weighted,numeric,Population-weighted max PFBA concentration,UCMR (script 03),tract
+pfba_5_medcws_weighted,numeric,Population-weighted median PFBA concentration (UCMR5). v1 file: pfba_5_5_medcws_weighted,UCMR (script 03),tract
+pfba_5_maxcws_weighted,numeric,Population-weighted max PFBA concentration (UCMR5). v1 file: pfba_5_5_maxcws_weighted,UCMR (script 03),tract
 pfbs_5_medcws_weighted,numeric,Population-weighted median PFBS (UCMR5) concentration,UCMR (script 03),tract
 pfbs_5_maxcws_weighted,numeric,Population-weighted max PFBS (UCMR5) concentration,UCMR (script 03),tract
 pfhpa_5_medcws_weighted,numeric,Population-weighted median PFHpA (UCMR5) concentration,UCMR (script 03),tract
 pfhpa_5_maxcws_weighted,numeric,Population-weighted max PFHpA (UCMR5) concentration,UCMR (script 03),tract
-pfhxa_medcws_weighted,numeric,Population-weighted median PFHxA concentration,UCMR (script 03),tract
-pfhxa_maxcws_weighted,numeric,Population-weighted max PFHxA concentration,UCMR (script 03),tract
+pfhxa_5_medcws_weighted,numeric,Population-weighted median PFHxA concentration (UCMR5). v1 file: pfhxa_5_5_medcws_weighted,UCMR (script 03),tract
+pfhxa_5_maxcws_weighted,numeric,Population-weighted max PFHxA concentration (UCMR5). v1 file: pfhxa_5_5_maxcws_weighted,UCMR (script 03),tract
 pfhxs_5_medcws_weighted,numeric,Population-weighted median PFHxS (UCMR5) concentration,UCMR (script 03),tract
 pfhxs_5_maxcws_weighted,numeric,Population-weighted max PFHxS (UCMR5) concentration,UCMR (script 03),tract
 pfna_5_medcws_weighted,numeric,Population-weighted median PFNA (UCMR5) concentration,UCMR (script 03),tract
@@ -43,8 +43,8 @@ pfoa_5_medcws_weighted,numeric,Population-weighted median PFOA (UCMR5) concentra
 pfoa_5_maxcws_weighted,numeric,Population-weighted max PFOA (UCMR5) concentration,UCMR (script 03),tract
 pfos_5_medcws_weighted,numeric,Population-weighted median PFOS (UCMR5) concentration,UCMR (script 03),tract
 pfos_5_maxcws_weighted,numeric,Population-weighted max PFOS (UCMR5) concentration,UCMR (script 03),tract
-pfpea_medcws_weighted,numeric,Population-weighted median PFPeA concentration,UCMR (script 03),tract
-pfpea_maxcws_weighted,numeric,Population-weighted max PFPeA concentration,UCMR (script 03),tract
+pfpea_5_medcws_weighted,numeric,Population-weighted median PFPeA concentration (UCMR5). v1 file: pfpea_5_5_medcws_weighted,UCMR (script 03),tract
+pfpea_5_maxcws_weighted,numeric,Population-weighted max PFPeA concentration (UCMR5). v1 file: pfpea_5_5_maxcws_weighted,UCMR (script 03),tract
 pfasany_5t_sumcwsmed_weighted,numeric,Population-weighted sum of all PFAS medians (UCMR5 total),UCMR (script 03),tract
 pfasany_5t_sumcwsmax_weighted,numeric,Population-weighted sum of all PFAS maxes (UCMR5 total),UCMR (script 03),tract
 pfasany_5_sumcwsmed_weighted,numeric,Population-weighted sum of all PFAS medians (UCMR5),UCMR (script 03),tract
@@ -76,8 +76,8 @@ strontium_medcws_weighted,numeric,Population-weighted median strontium concentra
 strontium_maxcws_weighted,numeric,Population-weighted max strontium concentration,UCMR (script 03),tract
 vanadium_medcws_weighted,numeric,Population-weighted median vanadium concentration,UCMR (script 03),tract
 vanadium_maxcws_weighted,numeric,Population-weighted max vanadium concentration,UCMR (script 03),tract
-fts62_medcws_weighted,numeric,Population-weighted median 6:2 FTS (fluorotelomer sulfonate) concentration,UCMR (script 03),tract
-fts62_maxcws_weighted,numeric,Population-weighted max 6:2 FTS concentration,UCMR (script 03),tract
+fts62_5_medcws_weighted,numeric,Population-weighted median 6:2 FTS (fluorotelomer sulfonate) concentration (UCMR5). v1 file: fts62_5_5_medcws_weighted,UCMR (script 03),tract
+fts62_5_maxcws_weighted,numeric,Population-weighted max 6:2 FTS concentration (UCMR5). v1 file: fts62_5_5_maxcws_weighted,UCMR (script 03),tract
 lithium_medcws_weighted,numeric,Population-weighted median lithium concentration,UCMR (script 03),tract
 lithium_maxcws_weighted,numeric,Population-weighted max lithium concentration,UCMR (script 03),tract
 haa5_medcws_weighted,numeric,Population-weighted median HAA5 (haloacetic acids group of 5) concentration,UCMR (script 03),tract
@@ -92,7 +92,7 @@ germanium_medcws_weighted,numeric,Population-weighted median germanium concentra
 germanium_maxcws_weighted,numeric,Population-weighted max germanium concentration,UCMR (script 03),tract
 manganese_medcws_weighted,numeric,Population-weighted median manganese concentration,UCMR (script 03),tract
 manganese_maxcws_weighted,numeric,Population-weighted max manganese concentration,UCMR (script 03),tract
-tract_total_pop,numeric,Total tract population from 2010 Census,Census / DuckDB (script 03),tract
+tract_total_pop,numeric,Total tract population from the 2010 Census (2000 Census in the _tr2000 build),Census / DuckDB (script 03),tract
 n_cws_ucmr,integer,Number of UCMR-participating public water systems serving this tract,Derived (script 03),tract
 ct_pop_cws,numeric,Estimated total tract population served by any UCMR cws (via areal interpolation),Derived (script 03),tract
 dcpa_detectcws,binary (0/1/NA),Any cws serving the tract had a DCPA detection,UCMR (script 03),tract
@@ -115,16 +115,16 @@ molybdenum_detectcws,binary (0/1/NA),Any cws had molybdenum detection,UCMR (scri
 strontium_detectcws,binary (0/1/NA),Any cws had strontium detection,UCMR (script 03),tract
 vanadium_detectcws,binary (0/1/NA),Any cws had vanadium detection,UCMR (script 03),tract
 pfasany_3_detectcws,binary (0/1/NA),Any cws had any PFAS detection (UCMR3),UCMR (script 03),tract
-fts62_detectcws,binary (0/1/NA),Any cws had 6:2 FTS detection,UCMR (script 03),tract
-pfba_detectcws,binary (0/1/NA),Any cws had PFBA detection,UCMR (script 03),tract
+fts62_5_detectcws,binary (0/1/NA),Any cws had 6:2 FTS detection (UCMR5). v1 file: fts62_5_5_detectcws,UCMR (script 03),tract
+pfba_5_detectcws,binary (0/1/NA),Any cws had PFBA detection (UCMR5). v1 file: pfba_5_5_detectcws,UCMR (script 03),tract
 pfbs_5_detectcws,binary (0/1/NA),Any cws had PFBS detection (UCMR5),UCMR (script 03),tract
 pfhpa_5_detectcws,binary (0/1/NA),Any cws had PFHpA detection (UCMR5),UCMR (script 03),tract
-pfhxa_detectcws,binary (0/1/NA),Any cws had PFHxA detection,UCMR (script 03),tract
+pfhxa_5_detectcws,binary (0/1/NA),Any cws had PFHxA detection (UCMR5). v1 file: pfhxa_5_5_detectcws,UCMR (script 03),tract
 pfhxs_5_detectcws,binary (0/1/NA),Any cws had PFHxS detection (UCMR5),UCMR (script 03),tract
 pfna_5_detectcws,binary (0/1/NA),Any cws had PFNA detection (UCMR5),UCMR (script 03),tract
 pfoa_5_detectcws,binary (0/1/NA),Any cws had PFOA detection (UCMR5),UCMR (script 03),tract
 pfos_5_detectcws,binary (0/1/NA),Any cws had PFOS detection (UCMR5),UCMR (script 03),tract
-pfpea_detectcws,binary (0/1/NA),Any cws had PFPeA detection,UCMR (script 03),tract
+pfpea_5_detectcws,binary (0/1/NA),Any cws had PFPeA detection (UCMR5). v1 file: pfpea_5_5_detectcws,UCMR (script 03),tract
 lithium_detectcws,binary (0/1/NA),Any cws had lithium detection,UCMR (script 03),tract
 pfasany_5t_detectcws,binary (0/1/NA),Any cws had any PFAS detection (UCMR5 total),UCMR (script 03),tract
 pfasany_5_detectcws,binary (0/1/NA),Any cws had any PFAS detection (UCMR5),UCMR (script 03),tract
@@ -154,6 +154,7 @@ pov_allage,numeric (0-1),Poverty rate all ages (below poverty / total),ACS 5-yea
 medhhinc,numeric,Median household income (dollars),ACS 5-year 2010 (B19013_001),tract
 pct_hsplus,numeric (0-1),Proportion of population 25+ with high school degree or higher,ACS 5-year 2010 (B15002),tract
 aland10,numeric,Land area in square meters (from TIGER/Line),Census TIGER 2010 via tigris,tract
+aland00,numeric,Land area in square meters (from TIGER/Line); replaces aland10 in the _tr2000 build,Census TIGER 2000,tract
 pop_density_sqkm,numeric,Population density per square kilometer (race_total_e / aland10 in km2),Derived from ACS + TIGER,tract
 tree_can,numeric,Mean tree canopy cover percentage (zonal mean of NLCD pixels within tract),MRLC NLCD Tree Canopy 2008,tract
 gisjoin,character,NHGIS-style tract identifier from NDVI source data,GEE / NHGIS,tract
@@ -163,6 +164,7 @@ ndvi_median,numeric,Median growing-season NDVI value (water-masked),Landsat 5/7 
 nobs_mean,numeric,Mean number of valid Landsat observations per pixel within tract,Landsat 5/7 via GEE 2008,tract
 mean_pm25_value,numeric,Annual mean PM2.5 concentration (ug/m3) from EPA downscaler model,EPA RSIG Downscaler 2008,tract
 mean_pm25_sd,numeric,Annual mean standard error of PM2.5 downscaler estimate (ug/m3),EPA RSIG Downscaler 2008,tract
+pm25_w_coverage,numeric (0-1),_tr2000 build only: share of the 2000 tract (by crosswalk weight) covered by 2010 tracts with a PM2.5 value,Derived (crosswalk_pm25_tract00.R),tract
 arsenic_fin_median_weighted,numeric,Population-weighted median arsenic concentration from EPA 6-year review (SYR 2-4),EPA Six-Year Review (code/epa_6yr_treview/),tract
 tthm_fin_median_weighted,numeric,Population-weighted median TTHM concentration from EPA 6-year review (SYR 2-4),EPA Six-Year Review (code/epa_6yr_treview/),tract
 n_cws_syr,integer,Number of 6-year-review cws serving the tract,Derived (epa_6yr_treview scripts),tract
@@ -172,6 +174,10 @@ tthm_detect_flag,binary (0/1/NA),Any 6-year-review cws had TTHM detection,EPA Si
 co_geoid,character (5-digit FIPS),County FIPS code (derived from first 5 chars of tract_geoid),Derived (script 05),county
 county_name_clean,character,County name from smoking prevalence source data,Dwyer-Lindgren et al.,county
 statefp10,character (2-digit FIPS),State FIPS code from smoking prevalence source,Dwyer-Lindgren et al.,county
+statefp00,character (2-digit FIPS),State FIPS code; replaces statefp10 in the _tr2000 build,Dwyer-Lindgren et al.,county
 smoking_prev,numeric,Modeled total smoking prevalence (%) for the county in 2008,Dwyer-Lindgren et al. (PMC3987818),county
 smoking_prev_lower,numeric,Lower bound of smoking prevalence confidence interval,Dwyer-Lindgren et al.,county
 smoking_prev_upper,numeric,Upper bound of smoking prevalence confidence interval,Dwyer-Lindgren et al.,county
+measure,character,"Label carried over from the tree canopy file (always ""tree_canopy"")",MRLC/NLCD tree canopy file,tract
+tract_code,numeric,Last 6 digits of tract_geoid as a number (used to classify tracts),Derived (script 05),tract
+tract_type,character,Tract class from tract_code: standard or american_indian_area (water and special land use tracts are dropped),Derived (script 05),tract

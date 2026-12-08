@@ -16,10 +16,10 @@ Branch: `tract2000` (worktree at `.claude/worktrees/tract2000`).
 | Method | Identical to 2010: AK & HI included; same projections (5070 / 3338 / 3759); UCMR-only denominators; NTNCs excluded from weights; same block group overlap normalisation; ≥50% coverage threshold; same EPA v3 boundaries. |
 | Census source | `tidycensus::get_decennial(year = 2000, sumfile = "sf1", geometry = TRUE)` using the 2000 cartographic boundary (cb `*_d00`) files. This matches 2010, where Amber's block groups and the 2010 tracts were also tidycensus cb output. |
 | API load | No explicit county loop. With no `county` argument, tidycensus sends one call per state for block groups. That's about 51 calls for tracts + 51 for block groups nationally. |
-| DuckDB | A separate file, `data/tract00_water_system_db.duckdb`. Water system tables (CWS + NTNC, CONUS/AK/HI) are copied from the 2010 DB attached read-only. The 2010 DB is never written to. A leftover 2010 table name fails loudly instead of silently mixing vintages. |
-| Code | `code/weight_contam_flow/_config.R` reads `CENSUS_VINTAGE` (default `"2000"` on this branch for convenience; **must go back to `"2010"` before merging**) and sets the table suffix (`10`/`00`), DB path, output suffix (`""`/`_tr2000`), and whether OneDrive writes are allowed. Scripts 00–03 source it. With the default flipped back, `main` runs as 2010 exactly as before. |
+| DuckDB | A separate file, `data/tract00_water_system_db.duckdb`. Water system tables (CWS + NTNC, CONUS/AK/HI) are copied from the delivered 2010 (v1) DB attached read-only. The v1 DB is never written to; 2010 v2 runs on its own copy, `data/tract_water_system_db_v2.duckdb` (see `documentation/v2_changes.md`). A leftover 2010 table name fails loudly instead of silently mixing vintages. |
+| Code | `code/weight_contam_flow/_config.R` reads `CENSUS_VINTAGE` (default `"2010"`; set `"2000"` for this build) and sets the table suffix (`10`/`00`), DB path, output suffix (`_v2`/`_tr2000`), the exact covariate files 05 reads, and whether OneDrive writes are allowed (off for both until reviewed). Scripts 00–05 source it. With no setting, scripts build 2010 v2. |
 | Outputs (this piece) | `data/results/weighted_tract_level_ucmr_contam_wide_tr2000.csv` (+ the PWS-level `_tr2000` CSV 03 also writes) and SAS `outlib.wtd_tract_ucmr_contam_tr2000` (coverage ≥ 0.5; shortened because SAS names max out at 32 characters). Column names unchanged (`tract_geoid` etc.). **No OneDrive writes from R for 2000** until reviewed. |
-| Worktree data | `data/` (11 GB, gitignored) is a directory junction to the main checkout's `data/`. Every new file has a `00` / `_tr2000` name so nothing from 2010 is overwritten. |
+| Worktree data | `data/` (11 GB, gitignored) is a directory junction to the main checkout's `data/`. Every new file has a `00` / `_tr2000` / `_v2` name so no delivered 2010 file is overwritten. |
 
 ## One-time setup (in the worktree)
 
@@ -49,11 +49,15 @@ Branch: `tract2000` (worktree at `.claude/worktrees/tract2000`).
 
 ## Run order
 
-On this branch `_config.R` defaults to `"2000"`, so nothing needs setting. Every
+`_config.R` defaults to `"2010"`, so set the vintage first, once per R session:
+
+```r
+Sys.setenv(CENSUS_VINTAGE = "2000")
+```
+
+Every
 script prints `Census vintage 2000 | DuckDB: data/tract00_water_system_db.duckdb | ...`
 when it loads the config. If it says 2010, stop.
-
-> **Before merging into `main`:** flip the default in `_config.R` back to `"2010"`.
 
 | Step | Script | Notes |
 |---|---|---|
@@ -62,7 +66,8 @@ when it loads the config. If it says 2010, stop.
 | 1 | `01_ingest_shapefiles_duckdb.R` | CONUS block groups + tracts → new DB. Skips water systems for 2000. |
 | 1 | `01_ingest_AK_HI_duckdb.R` | AK & HI block groups + tracts. |
 | 1d | `01d_copy_water_tables.R` | Copies the 6 water system tables from the 2010 DB (close any 2010 R sessions first). **Skip `01c`**, which only runs for 2010. |
-| 2 | `02_intersect_census_pws.R` | The long one: all spatial intersections. |
+| 2a | `02a_reset_block_group_tables.R` | Only when re-running for the issue #8 fix on a DB that already has block group tables. Drops the 6 block group tables and the 2 `weighting.us_bg*` tables; keeps the tract tables. For 2010 it first copies the v1 DB to the v2 file. Close any R session with the DB open first. |
+| 2 | `02_intersect_census_pws.R` | The long one: all spatial intersections. Builds only missing tables; block group pairs come from the tract intersections (#8), so tract tables go first. Combined `weighting.*` tables are rebuilt when a source was rebuilt. |
 | ✓ | `checks/check_tr2000_build.R` §3 | UCMR systems matched vs 2010, block group weight sums. |
 | 3 | `03_add_population_weights.R` | Weights + `_tr2000` CSVs in `data/results/`. |
 | ✓ | `checks/check_tr2000_build.R` §4–5 | 2000 vs 2010: served pop per PWS, coverage, national means, Delaware. |
@@ -144,10 +149,11 @@ so that read was dropped.
 
 ## Parked for later pieces
 
-- **Missed block group intersections (decision pending)**: DuckDB's `SPATIAL_JOIN` in `02` drops some
-  real block group × PWS intersections (~1% of pairs in the 2000 build, ~2% in 2010). Proposed fix and
-  tested query in [issue #8](https://github.com/joesimeone/epa_water_stuff/issues/8). Decide before
-  delivering the 2000 results.
+- **Missed block group intersections ([issue #8](https://github.com/joesimeone/epa_water_stuff/issues/8))**:
+  fix implemented in `02` (block group pairs from the tract intersections, no `SPATIAL_JOIN`). Still to
+  do: re-run 2a → 2 → 3 → arsenic / TTHM → 05 for 2000 and the checks. The `sf` check of the tract tables
+  in the issue hasn't been run.
+- **2010 v2**: see `documentation/v2_changes.md` for the run order and `checks/check_2010_v2.R`.
 
 - **04 (Shiny long files)** and the **2000 data dictionary** (start from
   `ucmr_tract_analytic_data_dictionary.csv`; note the ACS gaps, crosswalked PM2.5, 2009-dollar income,

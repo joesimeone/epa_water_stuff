@@ -18,10 +18,11 @@
 #'       retrieved from https://pmc.ncbi.nlm.nih.gov/articles/PMC3987818/#_ad93_
 #'
 #' Census vintage:
-#'    Reads _config.R. Inputs come from covariate_dir and the results file with
-#'    out_sfx; the output gets out_sfx too, so a 2000 run never touches the 2010
-#'    file. Column names follow each source (e.g. aland10 / aland00,
-#'    statefp10 / statefp00).
+#'    Reads _config.R. Inputs are covariate_files (under covariate_dir) and the
+#'    results file with out_sfx; the output gets out_sfx too ("_v2" for 2010,
+#'    "_tr2000" for 2000), so no run touches the delivered 2010 (v1) file.
+#'    Column names follow each source (e.g. aland10 / aland00, statefp10 /
+#'    statefp00).
 #'
 #' For more information, see readme file in root of directory and scripts used
 #' to clean each of these measures. In code/covariates_prep
@@ -49,16 +50,18 @@ contam_tract_level <-
 
 
 # 1.2 covariates ---------------------------------------------------------
-#' Every CSV one level under covariate_dir (data/covariates for 2010,
-#' data/covariates_tr2000 for 2000). Raw inputs sit in subfolders or are
-#' excluded by name below.
-files <-
-  list.dirs(here::here(covariate_dir), recursive = FALSE, full.names = TRUE) |>
-  purrr::map(list.files, pattern = "\\.csv$", full.names = TRUE) |>
-  purrr::list_c()
+#' Exactly the files listed in _config.R (covariate_files), in that order.
+#' For 2010 the v1 arsenic / TTHM and smoking files sit next to the _v2 ones,
+#' so reading "every CSV in the folder" would pick up both.
+files <- file.path(here::here(covariate_dir), covariate_files)
 
-files <-
-  files[grep('cdc_env_tracking|arsenic_tthm_medians.csv', files, invert = TRUE)]
+if (!all(file.exists(files))) {
+  stop(
+    "Missing covariate files (run their prep scripts first):\n",
+    str_c("  ", files[!file.exists(files)], collapse = "\n"),
+    call. = FALSE
+  )
+}
 
 cli::cli_alert_info("Covariate files:")
 cli::cli_bullets(set_names(basename(files), "*"))
@@ -120,7 +123,8 @@ classify_tract <- function(tract_geoid) {
 
 # 2.1 Apply filters ------------------------------------------------------
 
-#' 2010: 67,102 tracts to 53,282 (roughly 80% of initial coverage).
+#' 2010 v1: 67,102 tracts to 53,282 (roughly 80% of initial coverage); v2
+#' keeps more (issue #8 raised coverage in some tracts).
 #' 2000: 59,859 tracts to 47,738.
 
 contam_tract_fin <-

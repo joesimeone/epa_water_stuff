@@ -32,7 +32,7 @@ dbExecute(con, "LOAD spatial;")
 
 dbExecute(
   con,
-  str_glue("ATTACH '{db_path_2010}' AS db10 (READ_ONLY);")
+  str_glue("ATTACH '{db_path_2010_v1}' AS db10 (READ_ONLY);")
 )
 
 water_tables <- c(

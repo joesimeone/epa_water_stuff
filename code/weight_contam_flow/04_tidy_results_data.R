@@ -1,6 +1,10 @@
 library(tidyverse)
 library(duckdb)
 
+#' Vintage-specific inputs / outputs carry out_sfx ("_v2" for 2010, "_tr2000"
+#' for 2000) and the DB / table names follow the vintage
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
 
 ## =======================================================================
 # Imports | Weigthed dat, orginal ucmr data ----
@@ -12,7 +16,7 @@ wgt_tract <-
     here::here(
       'data',
       'results',
-      'weighted_tract_level_ucmr_contam_wide.csv'
+      str_glue('weighted_tract_level_ucmr_contam_wide{out_sfx}.csv')
     )
   )
 
@@ -22,7 +26,7 @@ wgt_pws <-
     here::here(
       'data',
       'results',
-      'weighted_pws_level_ucmr_contam_wide.csv'
+      str_glue('weighted_pws_level_ucmr_contam_wide{out_sfx}.csv')
     )
   )
 
@@ -35,12 +39,12 @@ ucmr_combo_dat <-
 
 con <- dbConnect(
   duckdb(),
-  'data/tract_water_system_db.duckdb',
+  db_path,
   read_only = TRUE
 )
 
 tract10_helper <-
-  tbl(con, 'weighting.us_tract10_pws_v3') |>
+  tbl(con, str_glue('weighting.us_tract{vint}_pws_v3')) |>
   distinct(st_fips, PWSID, PWS_Name, Primacy_Agency) |>
   collect()
 
@@ -372,12 +376,12 @@ ucmr_og_dat_long <-
 
 arrow::write_parquet(
   wgt_tract_long,
-  'data/results/weighted_tract_level_long.parquet'
+  str_glue('data/results/weighted_tract_level_long{out_sfx}.parquet')
 )
 
 arrow::write_parquet(
   wgt_pws_long,
-  'data/results/weighted_pws_level_long.parquet'
+  str_glue('data/results/weighted_pws_level_long{out_sfx}.parquet')
 )
 
 
