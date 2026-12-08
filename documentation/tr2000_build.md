@@ -66,7 +66,9 @@ when it loads the config. If it says 2010, stop.
 | ✓ | `checks/check_tr2000_build.R` §3 | UCMR systems matched vs 2010, block group weight sums. |
 | 3 | `03_add_population_weights.R` | Weights + `_tr2000` CSVs in `data/results/`. |
 | ✓ | `checks/check_tr2000_build.R` §4–5 | 2000 vs 2010: served pop per PWS, coverage, national means, Delaware. |
-| SAS | `save_sas_files_tr2000.sas` | After review. Writes the `_tr2000` SAS dataset to the shared folder. |
+| 5 | `05_combine_covars.R` | After all covariates below. Joins them onto the ≥50% coverage tracts. Writes `data/results/ucmr_tract_exposure_covariates_tr2000.csv` (47,738 tracts × 180 columns). |
+| ✓ | `checks/check_tr2000_build.R` §12 | Combined file vs the delivered 2010 file: columns, missing shares and population-weighted means per covariate. |
+| SAS | `save_sas_files_tr2000.sas` | After review. Writes two `_tr2000` SAS datasets to the shared folder: the weighted contaminants (`wtd_tract_ucmr_contam_tr2000`) and the combined file (`ucmr_tract_exp_covars_tr2000`). |
 
 ### Covariates
 
@@ -86,6 +88,10 @@ when it loads the config. If it says 2010, stop.
 | ✓ | `checks/check_tr2000_build.R` §9 | Build tracts with no row / no value by region, population-weighted mean vs 2010, same-ID tract agreement. The 121 CONUS tracts missing from HEAT's zonal stats all have zero population. |
 | Arsenic / TTHM | `code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R` | Same weighting as `03` (UCMR-system weights, with the #7 duplicate fix) applied to the Six-Year Review PWS medians (`data/covariates/epa_6yr_review/arsenic_tthm_medians.csv`, same for both vintages). Reads the 2000 DuckDB. Writes `data/covariates_tr2000/epa_6yr_review/weighted_tract_level_syr6_contam_wide_tr2000.csv`. Rerun after any change to the block group tables (#8). |
 | ✓ | `checks/check_tr2000_build.R` §10 | Same tracts and served population as the 2000 UCMR results; weighted means vs 2010 (arsenic 0.303 vs 0.298, TTHM 28.1 vs 28.0). |
+| NDVI (1) | `code/covariates_prep/ndvi/export_tracts_for_gee.R` | Writes `data/covariates_tr2000/ndvi/gee_upload/gee_tract00_national.zip` (the build's 2000 tracts with `GISJOIN` / `GEOID`; 65,322 with geometry, 121 empty ones left out) and `gee_tract10_watermask_test.zip` (8 test tracts, 2010). Upload both to Earth Engine as table assets. |
+| NDVI (2) | `code/covariates_prep/ndvi/gee_check_watermask_2010.js` (GEE) | Confirms the water-mask step behind the delivered 2010 file, which isn't in the original script (`gee_tract_ndvi_2008.js`). **Done 2026-12-04:** Hansen `datamask == 1` on the per-pixel composite reproduces the delivered values to rounding (~1e-9) in 7 of 8 tracts; one all-water tract is off by 2.6e-5. Without the mask, water-heavy tracts are off by 0.1–0.36. |
+| NDVI (3) | `code/covariates_prep/ndvi/gee_tract00_ndvi_2008_watermask.js` (GEE) | 2008 Landsat 5 + 7 NDVI (mean / median / max / obs count) on 2000 tracts, water-masked, same settings as 2010. Native to 2000 tracts (no crosswalk). Exports `tract2000_L5L7C2L2_NDVI_mean_median_max_2008_watermask.csv` to Drive; save it to `data/covariates_tr2000/ndvi/`. **Done:** 65,322 tracts. `05` reads it directly: it rebuilds the tract ID from `GISJOIN` (as for 2010), checks it matches GEE's `GEOID`, and drops `system:index` / `.geo`. |
+| ✓ | `checks/check_tr2000_build.R` §11 | Every populated build tract has a value (one 5-person HI tract is missing); same-ID tracts vs 2010: r = 0.998; population-weighted mean NDVI 0.442 vs 0.440. |
 
 **ACS tracts with no match (decision: leave missing).** The 2005–2009 ACS uses 2009 tract codes,
 which differ from the 2000 codes in a few places: new or merged counties (Broomfield CO 08014 from
@@ -143,17 +149,31 @@ so that read was dropped.
   tested query in [issue #8](https://github.com/joesimeone/epa_water_stuff/issues/8). Decide before
   delivering the 2000 results.
 
-- **Covariates** (NDVI): answer pending. ACS, smoking, PM2.5 and tree canopy are set up (see Covariates above).
-- **05 smoking join**: 05 renames the county key with `rename(co_geoid = GEOID10)`. The 2000 smoking file's
-  key is `GEOID00`, so use `GEOID{vint}` there.
-- **05 tract-type filters**: the 98xxxx / 99xxxx ranges are 2010 conventions. Set the 2000
-  filters from the code-range table in the checks §2. That table shows they **don't carry over**:
-  in 2000, 99xxxx is 1,551 tracts / 6.3M people and 98xxxx is 1,351 tracts / 5.3M people (nearly
-  all populated), while the 122 zero-population water tracts are coded `000000`. Applying the 2010
-  filters to 2000 would drop ~11.6M people.
-- **05 file names (overwrite risk)**: 05 hardcodes its input (`weighted_tract_level_ucmr_contam_wide.csv`)
-  and output (`ucmr_tract_exposure_covariates.csv`) with no vintage suffix. `data/` is a junction to the
-  main checkout, so running 05 for 2000 as-is would overwrite the 2010 covariates CSV, and
-  `save_sas_files.sas` / `save_sas_files_tst.sas` would then push it over the 2010 SAS dataset on
-  OneDrive. Source `_config.R` and add `{out_sfx}` to both before running 05 for 2000.
-- **04 (Shiny long files)** and the **covariate-joined final file + its data dictionary**.
+- **04 (Shiny long files)** and the **2000 data dictionary** (start from
+  `ucmr_tract_analytic_data_dictionary.csv`; note the ACS gaps, crosswalked PM2.5, 2009-dollar income,
+  `aland00` / `statefp00`, and `pm25_w_coverage`).
+- **2010 data dictionary vs the delivered file**: the dictionary lists `fts62_medcws_weighted` etc.
+  with no `_5`. The delivered file has `fts62_5_5_…`, `pfba_5_5_…`, `pfhxa_5_5_…`, `pfpea_5_5_…`
+  (a double rename from re-running the chunk). 05 now gives `_5`. The delivered file also has
+  `measure`, `tract_code` and `tract_type` columns, which aren't in the dictionary; the 2000 file has
+  them too, so both vintages have the same layout.
+
+## 05 for 2000 (done)
+
+`05_combine_covars.R` sources `_config.R`. With `CENSUS_VINTAGE = "2010"` it reproduces the delivered
+`ucmr_tract_exposure_covariates.csv` exactly (53,122 tracts × 179 columns, every value; tested to
+scratch), except the UCMR 5 names come out as `fts62_5` rather than `fts62_5_5`.
+
+- **File names**: reads `weighted_tract_level_ucmr_contam_wide{out_sfx}.csv` and the CSVs under
+  `covariate_dir`; writes `ucmr_tract_exposure_covariates{out_sfx}.csv`. The 2010 file can't be
+  overwritten by a 2000 run.
+- **Tract IDs**: each covariate file's tract ID is found by name (`tract_geoid` / `GEOID` /
+  `GEOID{vint}`) instead of by file position; IDs read as character. The smoking key is `GEOID{vint}`.
+- **Join spine**: tract covariates are joined onto the contaminant file's tracts instead of onto ACS.
+  Starting from ACS gave the 29 tracts with no ACS match no covariates at all; now they're missing
+  ACS only. No change for 2010.
+- **Tract-type filters**: 2000 flags only `000000` as water (no special land use code). None of
+  those tracts pass the coverage filter, so nothing is dropped. The 2010 ranges are unchanged. Using
+  them on 2000 would have dropped 836 covered tracts (3.6M people).
+- **UCMR 5 rename** is idempotent (no more `_5_5` from re-running it).
+- Output columns differ from 2010 only by `aland00`, `statefp00` and the extra `pm25_w_coverage`.

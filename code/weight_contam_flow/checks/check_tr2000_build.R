@@ -10,6 +10,8 @@
 #'     Section 8    after code/covariates_prep/crosswalk_pm25_tract00.R
 #'     Section 9    after code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R
 #'     Section 10   after code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R
+#'     Section 11   after the GEE NDVI export (code/covariates_prep/ndvi/)
+#'     Section 12   after 05_combine_covars.R
 #'
 #'   Hard failures use stopifnot(). Comparisons just print, for eyeballing.
 #' ==========================================================================
@@ -574,3 +576,141 @@ list(`2000` = syr00, `2010` = syr10) |>
   }) |>
   list_rbind() |>
   print(width = Inf)
+
+
+## =======================================================================
+# 11. Covariates | NDVI (2008, Landsat 5 + 7, water-masked) ----
+## =======================================================================
+#' After the GEE run (code/covariates_prep/ndvi/gee_tract00_ndvi_2008_watermask.js)
+#' and saving its CSV to covariate_dir/ndvi/. Native to 2000 tracts. 05 rebuilds
+#' the tract ID from GISJOIN; here GEOID from GEE must agree with it.
+
+cli::cli_h1('11. NDVI (2008)')
+
+ndvi_file <- here::here(
+  covariate_dir,
+  'ndvi',
+  'tract2000_L5L7C2L2_NDVI_mean_median_max_2008_watermask.csv'
+)
+stop_if_not_ready(ndvi_file, "the GEE NDVI export (save its CSV to covariate_dir/ndvi/)")
+
+ndvi00 <- read_csv(ndvi_file, col_types = cols(GEOID = col_character(), GISJOIN = col_character()))
+ndvi10 <- read_csv(
+  here::here(
+    'data', 'covariates', 'nvdi',
+    'tract2010_L5L7C2L2_NDVI_mean_median_max_2008_watermask (1).csv'
+  ),
+  col_types = cols(GISJOIN = col_character())
+) |>
+  mutate(GEOID = str_c(str_sub(GISJOIN, 2, 3), str_sub(GISJOIN, 5, 7), str_sub(GISJOIN, 9, 14)))
+
+stopifnot(!anyDuplicated(ndvi00$GEOID))
+stopifnot(all(ndvi00$year == 2008))
+stopifnot(identical(
+  ndvi00$GEOID,
+  str_c(str_sub(ndvi00$GISJOIN, 2, 3), str_sub(ndvi00$GISJOIN, 5, 7), str_sub(ndvi00$GISJOIN, 9, 14))
+))
+stopifnot(all(ndvi00$GEOID %in% tract00$GEOID))
+
+#' Build tracts with no row / no value, by region, with population
+#' (the 121 empty-geometry tracts weren't uploaded to GEE)
+tract00 |>
+  mutate(
+    region = if_else(substr(GEOID, 1, 2) %in% c('02', '15'), substr(GEOID, 1, 2), 'CONUS'),
+    in_file = GEOID %in% ndvi00$GEOID,
+    has_value = GEOID %in% ndvi00$GEOID[!is.na(ndvi00$ndvi_mean)]
+  ) |>
+  summarise(
+    n = n(),
+    no_row = sum(!in_file),
+    no_row_pop = sum(value[!in_file]),
+    no_value = sum(!has_value),
+    no_value_pop = sum(value[!has_value]),
+    .by = region
+  ) |>
+  print()
+
+#' Population-weighted means vs 2010
+list(`2000` = list(ndvi00, tract00), `2010` = list(ndvi10, tract10)) |>
+  imap(\(x, vintage) {
+    pop <- x[[2]]$value[match(x[[1]]$GEOID, x[[2]]$GEOID)]
+    x[[1]] |>
+      summarise(
+        vintage = vintage,
+        n_tracts = n(),
+        ndvi_mean_wmean = weighted.mean(ndvi_mean, pop, na.rm = TRUE),
+        ndvi_median_wmean = weighted.mean(ndvi_median, pop, na.rm = TRUE),
+        ndvi_max_wmean = weighted.mean(ndvi_max, pop, na.rm = TRUE),
+        nobs_median = median(nobs_mean, na.rm = TRUE),
+        ndvi_na = mean(is.na(ndvi_mean))
+      )
+  }) |>
+  list_rbind() |>
+  print(width = Inf)
+
+#' Same-ID tracts should be close (same imagery, near-identical shapes)
+same_id <- inner_join(ndvi00, ndvi10, by = 'GEOID', suffix = c('_00', '_10'))
+cli::cli_alert(
+  'Same-ID tracts: {nrow(same_id)} | ndvi_mean correlation: {round(cor(same_id$ndvi_mean_00, same_id$ndvi_mean_10, use = "complete.obs"), 3)} | median abs diff: {signif(median(abs(same_id$ndvi_mean_00 - same_id$ndvi_mean_10), na.rm = TRUE), 3)}'
+)
+
+
+## =======================================================================
+# 12. Combined file (05_combine_covars.R) ----
+## =======================================================================
+#' After 05_combine_covars.R with CENSUS_VINTAGE = 2000. Compares against the
+#' delivered 2010 file: same columns apart from vintage-specific names, same
+#' kind of missingness per covariate.
+
+cli::cli_h1('12. Combined file (05)')
+
+fin_file <- here::here('data', 'results', 'ucmr_tract_exposure_covariates_tr2000.csv')
+stop_if_not_ready(fin_file, "code/weight_contam_flow/05_combine_covars.R")
+
+fin00 <- read_csv(fin_file, col_types = cols(tract_geoid = col_character(), co_geoid = col_character()))
+fin10 <- read_csv(
+  here::here('data', 'results', 'ucmr_tract_exposure_covariates.csv'),
+  col_types = cols(tract_geoid = col_character(), co_geoid = col_character())
+)
+#' The delivered 2010 file has doubled UCMR 5 suffixes (fts62_5_5 etc.) from an
+#' interactive re-run; 05 now gives fts62_5.
+names(fin10) <- str_replace(names(fin10), '_5_5', '_5')
+
+stopifnot(!anyDuplicated(fin00$tract_geoid))
+stopifnot(all(nchar(fin00$tract_geoid) == 11))
+stopifnot(all(fin00$tract_geoid %in% tract00$GEOID))
+stopifnot(all(fin00$cws_coverage_proportion >= .5))
+stopifnot(all(fin00$co_geoid == substr(fin00$tract_geoid, 1, 5)))
+
+cli::cli_alert('Tracts | 2000: {nrow(fin00)} ({format(sum(fin00$tract_total_pop), big.mark = ",")} people) | 2010: {nrow(fin10)} ({format(sum(fin10$tract_total_pop), big.mark = ",")} people)')
+cli::cli_alert('Only in 2000: {toString(setdiff(names(fin00), names(fin10)))}')
+cli::cli_alert('Only in 2010: {toString(setdiff(names(fin10), names(fin00)))}')
+
+#' Missing share per covariate, both vintages (contaminant columns skipped)
+covar_cols <- c(
+  'medhhinc', 'pov_allage', 'pct_hsplus', 'pop_density_sqkm',
+  'arsenic_fin_median_weighted', 'tthm_fin_median_weighted',
+  'tree_can', 'ndvi_mean', 'mean_pm25_value', 'smoking_prev'
+)
+list(`2000` = fin00, `2010` = fin10) |>
+  imap(\(dat, vintage) {
+    dat |>
+      summarise(across(all_of(covar_cols), \(x) mean(is.na(x)))) |>
+      mutate(vintage = vintage, .before = 1)
+  }) |>
+  list_rbind() |>
+  pivot_longer(-vintage, names_to = 'covariate', values_to = 'share_missing') |>
+  pivot_wider(names_from = vintage, values_from = share_missing) |>
+  print(n = Inf)
+
+#' Population-weighted covariate means, both vintages
+list(`2000` = fin00, `2010` = fin10) |>
+  imap(\(dat, vintage) {
+    dat |>
+      summarise(across(all_of(covar_cols), \(x) weighted.mean(x, tract_total_pop, na.rm = TRUE))) |>
+      mutate(vintage = vintage, .before = 1)
+  }) |>
+  list_rbind() |>
+  pivot_longer(-vintage, names_to = 'covariate', values_to = 'pop_wmean') |>
+  pivot_wider(names_from = vintage, values_from = pop_wmean) |>
+  print(n = Inf)

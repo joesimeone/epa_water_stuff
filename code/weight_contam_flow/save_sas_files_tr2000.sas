@@ -38,3 +38,35 @@ data outlib.wtd_tract_ucmr_contam_tr2000;
 run;
 
 libname outlib clear;
+
+
+/* ==========================================================================
+   Covariate-joined analytic file (05_combine_covars.R, CENSUS_VINTAGE = 2000)
+   Already filtered to coverage >= 0.5 by 05. 2010 equivalent:
+   outlib.ucmr_tract_exposure_covariates. Name shortened to fit 32 characters.
+   ========================================================================== */
+
+proc import
+    datafile = "C:\git\epa_water_stuff\data\results\ucmr_tract_exposure_covariates_tr2000.csv"
+    out = work.ucmr_tract_fin_tr2000
+    dbms = csv
+    replace;
+    guessingrows = max;
+run;
+
+data ucmr_tract_fin_tr2000;
+    set ucmr_tract_fin_tr2000;
+    geoid_c = put(tract_geoid, z11.);
+    drop tract_geoid;
+    rename geoid_c = tract_geoid;
+run;
+
+proc contents data = work.ucmr_tract_fin_tr2000; run;
+
+libname outlib "C:/Users/js5466/Drexel University/De Roos,Anneclaire - UCMR_CodedData-PWS_ForMDAC";
+
+data outlib.ucmr_tract_exp_covars_tr2000;
+    set work.ucmr_tract_fin_tr2000;
+run;
+
+libname outlib clear;

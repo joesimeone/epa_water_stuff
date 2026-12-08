@@ -4,6 +4,7 @@
 #'
 #' Covariate Sources:
 #'    1. ACS 5-year ending in 2010 (2008 as midpoint) | {tidycensus} | tract level
+#'       (2000 vintage: 2005-2009 5-year ACS, the last release on 2000 tracts)
 #'    2. Arsenic and TTHM from EPA 6-year review data 2-4 | tract level:
 #'       https://www.epa.gov/dwsixyearreview/six-year-review-3-compliance-monitoring-data-2006-2011
 #'    3. Tree canopy cover from MLRC Land cover dataset | tract level:
@@ -12,8 +13,15 @@
 #'       See companion documentation in data's subdirectory for more information
 #'    5. pm25 downscaler estimates from EPA | tract
 #'       https://www.epa.gov/hesc/rsig-related-downloadable-data-files
+#'       (2000 vintage: crosswalked from 2010 tracts, see crosswalk_pm25_tract00.R)
 #'    6. smoking prevalence estimates from Dwyer-Lindgren et al | county
 #'       retrieved from https://pmc.ncbi.nlm.nih.gov/articles/PMC3987818/#_ad93_
+#'
+#' Census vintage:
+#'    Reads _config.R. Inputs come from covariate_dir and the results file with
+#'    out_sfx; the output gets out_sfx too, so a 2000 run never touches the 2010
+#'    file. Column names follow each source (e.g. aland10 / aland00,
+#'    statefp10 / statefp00).
 #'
 #' For more information, see readme file in root of directory and scripts used
 #' to clean each of these measures. In code/covariates_prep
@@ -21,24 +29,12 @@
 
 library(tidyverse)
 
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
 
 ## =======================================================================
 # 1. Imports ----
 ## =======================================================================
-covariate_dir <- here::here("data", "covariates")
-
-files <-
-  list.dirs(covariate_dir, recursive = FALSE, full.names = TRUE) |>
-  purrr::map(list.files, pattern = "\\.csv$", full.names = TRUE) |>
-  purrr::list_c()
-
-files <-
-  files[grep('cdc_env_tracking|arsenic_tthm_medians.csv', files, invert = TRUE)]
-
-covar_ds <-
-  map(files, read_csv) |>
-  set_names(basename(files))
-
 
 # 1.1 Main Datasets ----------------------------------------------------------
 contam_tract_level <-
@@ -46,42 +42,86 @@ contam_tract_level <-
     here::here(
       'data',
       'results',
-      'weighted_tract_level_ucmr_contam_wide.csv'
-    )
+      str_glue('weighted_tract_level_ucmr_contam_wide{out_sfx}.csv')
+    ),
+    col_types = cols(tract_geoid = col_character())
   )
 
 
 # 1.2 covariates ---------------------------------------------------------
-covariate_dir <- here::here("data", "covariates")
-
+#' Every CSV one level under covariate_dir (data/covariates for 2010,
+#' data/covariates_tr2000 for 2000). Raw inputs sit in subfolders or are
+#' excluded by name below.
 files <-
-  list.dirs(covariate_dir, recursive = FALSE, full.names = TRUE) |>
+  list.dirs(here::here(covariate_dir), recursive = FALSE, full.names = TRUE) |>
   purrr::map(list.files, pattern = "\\.csv$", full.names = TRUE) |>
   purrr::list_c()
 
 files <-
   files[grep('cdc_env_tracking|arsenic_tthm_medians.csv', files, invert = TRUE)]
 
+cli::cli_alert_info("Covariate files:")
+cli::cli_bullets(set_names(basename(files), "*"))
+
+#' ID columns read as character so leading zeros (e.g. Alabama 01...) survive
 covar_ds <-
-  map(files, read_csv) |>
+  map(files, \(f) {
+    read_csv(
+      f,
+      col_types = cols(
+        .default = col_guess(),
+        GEOID = col_character(),
+        GEOID00 = col_character(),
+        GEOID10 = col_character(),
+        tract_geoid = col_character(),
+        GISJOIN = col_character(),
+        STATEFP00 = col_character(),
+        STATEFP10 = col_character()
+      )
+    )
+  }) |>
+  suppressWarnings() |> # named parsers for ID columns a file doesn't have
   set_names(basename(files))
+
 
 ## =======================================================================
 # 2. Apply coverage flags / misc. filters to water system data ----
 ## =======================================================================
-#' For our data, we apply a 10% population coverage threshold for the
+#' For our data, we apply a 50% population coverage threshold for the
 #' tract level data. This corresponds to:
-#'    Does the population served by a water system serve at least 10% of
+#'    Does the population served by a water system serve at least 50% of
 #'    a tract's total population?
 #' ===========================================================================
 
-#' In English, is at least 10% of this tract's total population served by
-#' a water system?
+#' Tract types from the tract code (characters 6-11 of the GEOID).
+#'   2010: 99xxxx water, 98xxxx special land use, 94xxxx American Indian area.
+#'   2000: those ranges are ordinary populated tracts (see check_tr2000_build.R
+#'         section 2: applying them would drop ~11.6M people). Water-only tracts
+#'         are coded 000000 and have zero population, and there's no special
+#'         land use code, so only 000000 is flagged.
+classify_tract <- function(tract_geoid) {
+  tract_code <- as.numeric(str_sub(tract_geoid, 6, 11))
+
+  if (census_vintage == "2010") {
+    case_when(
+      tract_code >= 990000 & tract_code <= 999800 ~ "water",
+      tract_code >= 980000 & tract_code <= 989999 ~ "special_land_use",
+      tract_code >= 940000 & tract_code <= 949999 ~ "american_indian_area",
+      TRUE ~ "standard"
+    )
+  } else {
+    case_when(
+      tract_code == 0 ~ "water",
+      TRUE ~ "standard"
+    )
+  }
+}
+
 
 # 2.1 Apply filters ------------------------------------------------------
 
-#' Applying both filters we go from 67,102 tracts to
-#' 53,282 tracts. (Roughly 80% of initial coverage)
+#' 2010: 67,102 tracts to 53,282 (roughly 80% of initial coverage).
+#' 2000: 59,859 tracts to 47,738.
 
 contam_tract_fin <-
   contam_tract_level |>
@@ -99,8 +139,7 @@ st_tract_totals <-
     n_og = n(),
     .by = st_fips
   ) |>
-  arrange(st_fips) |>
-  print(n = Inf)
+  arrange(st_fips)
 
 st_fin_cov <-
   contam_tract_fin |>
@@ -111,13 +150,12 @@ st_fin_cov <-
     n_post_filter = n(),
     .by = st_fips
   ) |>
-  arrange(st_fips) |>
-  print(n = Inf)
+  arrange(st_fips)
 
 #' In each state, what proportion of tracts do we keep in
 #' the dataset post 50% threshold filter?
 st_fin_cov |>
-  left_join(st_tract_totals) |>
+  left_join(st_tract_totals, by = join_by(st_fips)) |>
   mutate(pct_included = n_post_filter / n_og) |>
   print(n = Inf)
 
@@ -127,34 +165,17 @@ st_fin_cov |>
 #' filtered down?
 
 contam_tract_fin |>
-  mutate(
-    tract_code = as.numeric(str_sub(tract_geoid, 6, 11)),
-    tract_type = case_when(
-      tract_code >= 990000 & tract_code <= 999800 ~ "water",
-      tract_code >= 980000 & tract_code <= 989999 ~ "special_land_use",
-      tract_code >= 940000 & tract_code <= 949999 ~ "american_indian_area",
-      TRUE ~ "standard"
-    )
-  ) |>
+  mutate(tract_type = classify_tract(tract_geoid)) |>
   summarise(
     n = n(),
     .by = tract_type
-  )
+  ) |>
+  print()
 
-#' Remove the special use tracts
+#' Remove the special use tracts (2010 only; 2000 has none)
 contam_tract_fin <-
   contam_tract_fin |>
-  mutate(
-    tract_code = as.numeric(str_sub(tract_geoid, 6, 11)),
-    tract_type = case_when(
-      tract_code >= 990000 & tract_code <= 999800 ~ "water",
-      tract_code >= 980000 & tract_code <= 989999 ~ "special_land_use",
-      tract_code >= 940000 & tract_code <= 949999 ~ "american_indian_area",
-      TRUE ~ "standard"
-    )
-  ) |>
-  filter(tract_type != 'special_land_use') |>
-  select(-tract_type, -tract_code)
+  filter(classify_tract(tract_geoid) != 'special_land_use')
 
 
 ## =======================================================================
@@ -163,47 +184,85 @@ contam_tract_fin <-
 #' Here, we'll join tract level covariates -  acs variables, tree canopy cover,
 #' pm25 exposure. Then we'll join county level variable (smoking prevalence)
 
-#' Line up Michelle's ndvi tract GISJOIN code with regular tract identifier
-covar_ds$`tract2010_L5L7C2L2_NDVI_mean_median_max_2008_watermask (1).csv` <-
-  covar_ds$`tract2010_L5L7C2L2_NDVI_mean_median_max_2008_watermask (1).csv` |>
-  mutate(
-    state_fips = str_sub(GISJOIN, 2, 3), # chars 2-3 (after dropping "G")
-    county_fips = str_sub(GISJOIN, 5, 7), # chars 5-7 (skip the extra "0" at position 4)
-    tract_fips = str_sub(GISJOIN, 9, 14), # remaining 6 digits = tract code
-    GEOID = str_c(state_fips, county_fips, tract_fips)
+#' Line up Michelle's ndvi tract GISJOIN code with regular tract identifier.
+#' NHGIS GISJOIN: "G" + state (2) + "0" + county (3) + "0" + tract (6).
+#' The 2000 GEE export also carries GEOID, which must agree with GISJOIN; the
+#' GEE-only columns (system:index, .geo) are dropped.
+gisjoin_to_geoid <- function(gisjoin) {
+  str_c(
+    str_sub(gisjoin, 2, 3), # state
+    str_sub(gisjoin, 5, 7), # county (skip the "0" at position 4)
+    str_sub(gisjoin, 9, 14) # tract
   )
+}
+
+ndvi_name <- names(covar_ds)[map_lgl(covar_ds, \(d) 'GISJOIN' %in% names(d))]
+stopifnot(length(ndvi_name) == 1)
+
+covar_ds[[ndvi_name]] <-
+  covar_ds[[ndvi_name]] |>
+  mutate(GEOID_gisjoin = gisjoin_to_geoid(GISJOIN))
+
+if ('GEOID' %in% names(covar_ds[[ndvi_name]])) {
+  stopifnot(with(covar_ds[[ndvi_name]], identical(GEOID, GEOID_gisjoin)))
+}
+
+covar_ds[[ndvi_name]] <-
+  covar_ds[[ndvi_name]] |>
+  select(-any_of(c('GEOID', 'system:index', '.geo'))) |>
+  rename(GEOID = GEOID_gisjoin) |>
+  relocate(GEOID, GISJOIN)
+
 
 #' Rename county smoking codes to something else not clash with tracts
 
-covar_ds$clean_county_smoking_estimates.csv <-
-  covar_ds$clean_county_smoking_estimates.csv |>
-  rename(co_geoid = GEOID10)
+smoking_name <- str_subset(names(covar_ds), '^clean_county_smoking_estimates')
+stopifnot(length(smoking_name) == 1)
 
 #' Store so we can deal with joins separately
-county_smoking_csv <- covar_ds$clean_county_smoking_estimates.csv
+county_smoking_csv <-
+  covar_ds[[smoking_name]] |>
+  rename(co_geoid = !!sym(str_glue('GEOID{vint}')))
+
+stopifnot(!anyDuplicated(county_smoking_csv$co_geoid))
+
 
 #' 3.1 Line up tract_geoid names to make reduce / left join simpler ----
+#' Each tract file has exactly one of these as its tract ID.
 
-covar_ds_tract <- covar_ds[
-  names(covar_ds) != 'clean_county_smoking_estimates.csv'
-]
+covar_ds_tract <- covar_ds[names(covar_ds) != smoking_name]
 
-tract_code_names <-
-  c('GEOID', 'tract_geoid', 'GEOID10', 'GEOID', 'GEOID10')
+tract_id_cols <- c('tract_geoid', 'GEOID', str_glue('GEOID{vint}'))
 
 covar_ds_tract <-
-  map2(covar_ds_tract, tract_code_names, function(dat, tract_rename) {
-    dat |>
-      rename(tract_geoid = !!sym(tract_rename))
+  imap(covar_ds_tract, function(dat, file_name) {
+    id_col <- intersect(tract_id_cols, names(dat))
+
+    if (length(id_col) != 1) {
+      stop(file_name, ": expected one tract ID column, found ", length(id_col))
+    }
+
+    dat <- dat |> rename(tract_geoid = !!sym(id_col))
+
+    stopifnot(all(nchar(dat$tract_geoid) == 11))
+    stopifnot(!anyDuplicated(dat$tract_geoid))
+
+    dat
   })
 
 
 # 3.2 Join covariates into one dataset  --------------------------------
 
-#' Join tract level covariates into one dataframe
+#' Join tract level covariates into one dataframe, starting from the tracts in
+#' the contaminant file. Starting from the first covariate file (ACS) instead
+#' would drop every covariate for tracts missing from ACS (29 tracts in 2000;
+#' none in 2010, where the result is identical either way).
+#' (year.x / year.y are the tree canopy and NDVI years, both 2008)
+tract_spine <- contam_tract_fin |> select(tract_geoid)
+
 tract_covars_ds <-
-  reduce(covar_ds_tract, ~ left_join(.x, .y, by = join_by(tract_geoid))) |>
-  select(-year.x, -year.y, -state_fips, -tract_fips, -county_fips, -st_fips) |>
+  reduce(covar_ds_tract, ~ left_join(.x, .y, by = join_by(tract_geoid)), .init = tract_spine) |>
+  select(-any_of(c('year.x', 'year.y', 'st_fips'))) |>
   mutate(co_geoid = substr(tract_geoid, 1, 5))
 
 #' Join smoking prevalence county data to tract measures
@@ -214,30 +273,20 @@ covars_fin <-
 
 # 3.3 Deal with water tracts and special use -----------------------------
 
-#' How many special use tracts?
-covars_fin |>
-  mutate(
-    tract_code = as.numeric(str_sub(tract_geoid, 6, 11)),
-    tract_type = case_when(
-      tract_code >= 990000 & tract_code <= 999800 ~ "water",
-      tract_code >= 980000 & tract_code <= 989999 ~ "special_land_use",
-      tract_code >= 940000 & tract_code <= 949999 ~ "american_indian_area",
-      TRUE ~ "standard"
-    )
-  ) |>
-  summarise(n = n(), .by = tract_type)
-
 covars_fin <-
   covars_fin |>
   mutate(
     tract_code = as.numeric(str_sub(tract_geoid, 6, 11)),
-    tract_type = case_when(
-      tract_code >= 990000 & tract_code <= 999800 ~ "water",
-      tract_code >= 980000 & tract_code <= 989999 ~ "special_land_use",
-      tract_code >= 940000 & tract_code <= 949999 ~ "american_indian_area",
-      TRUE ~ "standard"
-    )
-  ) |>
+    tract_type = classify_tract(tract_geoid)
+  )
+
+#' How many special use tracts?
+covars_fin |>
+  summarise(n = n(), .by = tract_type) |>
+  print()
+
+covars_fin <-
+  covars_fin |>
   filter(!tract_type %in% c('water', 'special_land_use'))
 
 
@@ -248,23 +297,35 @@ ucmr_exposure_fin <-
   left_join(covars_fin, by = join_by(tract_geoid)) |>
   janitor::clean_names()
 
+stopifnot(nrow(ucmr_exposure_fin) == nrow(contam_tract_fin))
+
+#' UCMR 5 analytes that share a name with no UCMR 3 version get a _5 suffix.
+#' The lookahead keeps this idempotent: re-running the chunk interactively
+#' won't produce fts62_5_5 etc.
 ucmr_5_patterns <-
   c('fts62', 'pfba', 'pfhxa', 'pfpea')
 
-ucmr_5_regex <- str_c("(", str_c(ucmr_5_patterns, collapse = "|"), ")")
+ucmr_5_regex <- str_c("(", str_c(ucmr_5_patterns, collapse = "|"), ")(?!_5)")
 
 ucmr_exposure_fin <-
   ucmr_exposure_fin |>
   rename_with(
     \(x) str_replace(x, ucmr_5_regex, "\\1_5"),
-    .cols = matches(ucmr_5_regex)
+    .cols = matches(ucmr_5_regex, perl = TRUE)
   ) |>
   rename_with(\(x) str_replace(x, 'pws', 'cws'), .cols = everything())
 
 
 # 5 export ---------------------------------------------------------------
+out_file <-
+  here::here('data', 'results', str_glue('ucmr_tract_exposure_covariates{out_sfx}.csv'))
+
+cli::cli_alert_info(
+  "Writing {nrow(ucmr_exposure_fin)} tracts x {ncol(ucmr_exposure_fin)} columns to {out_file}"
+)
+
 write_csv(
   ucmr_exposure_fin,
-  'data/results/ucmr_tract_exposure_covariates.csv',
+  out_file,
   na = ""
 )
