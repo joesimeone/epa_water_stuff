@@ -15,12 +15,21 @@ library(sf)
 library(tidyverse)
 library(duckdb)
 
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
+if (census_vintage != "2010") {
+  stop(
+    "NTNC tables only need ingesting for the 2010 DB. ",
+    "For other vintages run 01d_copy_water_tables.R instead."
+  )
+}
+
 
 ## ===========================================================================
 # Database Pre-reqs  ----
 ## ===========================================================================
 
-con <- dbConnect(duckdb(), 'data/tract_water_system_db.duckdb')
+con <- dbConnect(duckdb(), db_path)
 
 dbExecute(con, "INSTALL spatial")
 dbExecute(con, "LOAD spatial;")

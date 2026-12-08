@@ -1,3 +1,7 @@
+/* v1 (delivered 2010 dataset). Kept for the record: do not re-run.
+   It reads the v1 file names, which the pipeline no longer writes.
+   v2: save_sas_files_v2.sas. 2000: save_sas_files_tr2000.sas. */
+
 
 
 /* Import the CSV */

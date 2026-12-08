@@ -18,12 +18,21 @@ library(sf)
 library(tidyverse)
 library(duckdb)
 
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
+#' Vintage notes:
+#'   2010: block groups from Amber's merged_blockgroups.shp, water systems read
+#'         from the v3 geopackage and ingested here.
+#'   2000: block groups + tracts from 00_convert_to_geoparquet.R. Water system
+#'         tables are NOT re-ingested; 01d_copy_water_tables.R copies them from
+#'         the 2010 DuckDB so both vintages use byte-identical boundaries.
+
 
 ## ===========================================================================
 # Database Pre-reqs  ----
 ## ===========================================================================
 
-con <- dbConnect(duckdb(), 'data/tract_water_system_db.duckdb')
+con <- dbConnect(duckdb(), db_path)
 
 dbExecute(con, "INSTALL spatial")
 dbExecute(con, "LOAD spatial;")
@@ -46,9 +55,22 @@ block_files <-
   block_files[grep('.shp', block_files)]
 
 
-bg_shapefile <- st_read(
-  "C:/Users/js5466/OneDrive - Drexel University/Palmer,Amber's files - Preliminary_data_PWScontam/merged_blockgroups.shp"
-)
+bg_shapefile <-
+  if (census_vintage == "2010") {
+    st_read(
+      "C:/Users/js5466/OneDrive - Drexel University/Palmer,Amber's files - Preliminary_data_PWScontam/merged_blockgroups.shp"
+    )
+  } else {
+    sfarrow::st_read_parquet(
+      here::here(
+        'data',
+        'source_data',
+        'census_boundaries',
+        'block_groups',
+        str_glue('bg{vint}_national.parquet')
+      )
+    )
+  }
 
 
 ## ============================================================================
@@ -61,7 +83,7 @@ tract_shp <-
       'source_data',
       'census_boundaries',
       'tracts',
-      'tract10_national.parquet'
+      str_glue('tract{vint}_national.parquet')
     )
   )
 
@@ -69,6 +91,8 @@ tract_shp <-
 ## ============================================================================
 # v2 EPA Water Systems ----
 ## ============================================================================
+#' 2010 only. For other vintages, water tables come from 01d_copy_water_tables.R
+if (census_vintage == "2010") {
 
 ## For shape & geographic operations
 # epa_water_v2_sf <- read_sf(
@@ -167,6 +191,7 @@ map(
   ),
   st_crs
 )
+} # end 2010-only water system prep
 
 ## ====================================================================
 # Function | Ingest Water System & Census data as needed at crs 570 ----
@@ -212,13 +237,13 @@ dbListTables(con)
 ingest_geoms(
   source_dat = bg_shapefile,
   crs_info = 5070,
-  tbl_name = 'block10_group'
+  tbl_name = str_glue('block{vint}_group')
 )
 
 ingest_geoms(
   source_dat = tract_shp,
   crs_info = 5070,
-  tbl_name = 'tract10'
+  tbl_name = str_glue('tract{vint}')
 )
 
 
@@ -241,14 +266,16 @@ ingest_geoms(
 #   type = 'pws'
 # )
 
-st_geometry(epa_water_v3_sf) <- "Shape"
+if (census_vintage == "2010") {
+  st_geometry(epa_water_v3_sf) <- "Shape"
 
-ingest_geoms(
-  source_dat = epa_water_v3_sf,
-  crs_info = 5070,
-  tbl_name = 'epa_water_v3',
-  type = 'pws'
-)
+  ingest_geoms(
+    source_dat = epa_water_v3_sf,
+    crs_info = 5070,
+    tbl_name = 'epa_water_v3',
+    type = 'pws'
+  )
+}
 
 dbDisconnect(con)
 

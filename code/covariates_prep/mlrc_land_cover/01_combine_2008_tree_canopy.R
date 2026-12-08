@@ -1,10 +1,25 @@
 #' PURPOSE: Get tree canopy cover for
-#' tract10 2008. Comes from already processed
+#' tracts in 2008. Comes from already processed
 #' contiguous US data & alaska & hawaii datat
 #' that I'm processing here
+#'
+#' Census vintage comes from code/weight_contam_flow/_config.R:
+#'   2010: HEAT tract10_zonal_stats + AK / HI zonal stats on 2010 tracts
+#'         -> data/covariates/mlrc_land_cover/tract10_tree_canopy_08.csv
+#'   2000: HEAT tract00_zonal_stats + AK / HI zonal stats on 2000 tracts
+#'         -> data/covariates_tr2000/mlrc_land_cover/tract00_tree_canopy_08.csv
+#' Both are zonal means computed directly on that vintage's tract boundaries
+#' (no crosswalk). The 2008 AK / HI rasters are the same for both vintages.
+#' Output columns are the same for both, except the key is GEOID10 / GEOID00.
 #' ========================================
 library(arrow)
 library(tidyverse)
+
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
+#' Tract ID column: HEAT zonal stats / tigris
+key_col <- str_glue('GEOID{vint}')
+tigris_id_col <- if (census_vintage == "2010") "GEOID10" else "CTIDFP00"
 
 
 ## ================================================
@@ -12,8 +27,8 @@ library(tidyverse)
 ## ================================================
 
 #' 1. Contiguous tree canopy cover data for 2008
-treecan_dir <- c(
-  '//files.drexel.edu/colleges/SOPH/Shared/UHC/Projects/Schinasi_HEAT/mrlc/data/tract10_zonal_stats/tree_canopy'
+treecan_dir <- str_glue(
+  '//files.drexel.edu/colleges/SOPH/Shared/UHC/Projects/Schinasi_HEAT/mrlc/data/tract{vint}_zonal_stats/tree_canopy'
 )
 
 treecan_ds <-
@@ -143,11 +158,11 @@ hi_rast <-
 #' 2. Alaska & HI tracts for zonal stats
 
 hi_src_tracts <-
-  tigris::tracts(state = 'HI', year = 2010)
+  tigris::tracts(state = 'HI', year = as.numeric(census_vintage))
 
 
 ak_src_tracts <-
-  tigris::tracts(state = 'AK', year = 2010)
+  tigris::tracts(state = 'AK', year = as.numeric(census_vintage))
 
 ## =======================================================================
 # Zonal Stats Function -----
@@ -198,7 +213,7 @@ derive_zonal_stats <-
 # Alaska (Only South East Alaska)
 ak_tree_can <-
   ak_src_tracts |>
-  rename(GEOID = GEOID10) |>
+  rename(GEOID = !!sym(tigris_id_col)) |>
   derive_zonal_stats(
     raster_dat = ak_rast,
     measure = 'tree_canopy',
@@ -209,7 +224,7 @@ ak_tree_can <-
 # Hawaii
 hi_tree_can <-
   hi_src_tracts |>
-  rename(GEOID = GEOID10) |>
+  rename(GEOID = !!sym(tigris_id_col)) |>
   derive_zonal_stats(
     raster_dat = hi_rast,
     measure = 'tree_canopy',
@@ -224,27 +239,52 @@ hi_tree_can <-
 
 hi_tree_can <-
   hi_tree_can |>
-  rename(GEOID10 = GEOID, measure = metric)
+  rename(!!key_col := GEOID, measure = metric)
 
 ak_tree_can <-
   ak_tree_can |>
-  rename(GEOID10 = GEOID, measure = metric)
+  rename(!!key_col := GEOID, measure = metric)
+
+#' Contiguous US. The tract00 zonal stats have geoid00 / tree_can / valid_frac /
+#' year / st_fips (no measure column), so line them up with the 2010 columns:
+#' GEOID00, tree_can, measure, year, st_fips. valid_frac (share of the tract with
+#' valid pixels) is dropped to keep the 2010 layout.
+treecan_conus <- treecan_ds |> collect()
+
+if (census_vintage != "2010") {
+  treecan_conus <-
+    treecan_conus |>
+    transmute(
+      !!key_col := geoid00,
+      tree_can,
+      measure = 'tree_canopy',
+      year,
+      st_fips
+    )
+}
 
 treecan_08 <-
-  treecan_ds |>
-  collect() |>
+  treecan_conus |>
   rbind(
     hi_tree_can,
     ak_tree_can
   )
 
+stopifnot(!anyDuplicated(treecan_08[[key_col]]))
+
+cli::cli_alert_info(
+  '{nrow(treecan_conus)} CONUS + {nrow(hi_tree_can)} HI + {nrow(ak_tree_can)} AK tracts | tree_can missing: {sum(is.na(treecan_08$tree_can))}'
+)
+
+
+## =======================================================================
+# Write ----
+## =======================================================================
+
+treecan_out_dir <- here::here(covariate_dir, 'mlrc_land_cover')
+fs::dir_create(treecan_out_dir)
 
 write_csv(
   treecan_08,
-  here::here(
-    'data',
-    'covariates',
-    'mlrc_land_cover',
-    'tract10_tree_canopy_08.csv'
-  )
+  file.path(treecan_out_dir, str_glue('tract{vint}_tree_canopy_08.csv'))
 )

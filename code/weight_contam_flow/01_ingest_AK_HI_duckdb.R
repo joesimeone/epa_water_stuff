@@ -18,12 +18,17 @@ library(sf)
 library(tidyverse)
 library(duckdb)
 
+source(here::here('code', 'weight_contam_flow', '_config.R'))
+
+#' Vintage notes: same as 01_ingest_shapefiles_duckdb.R. For 2000, AK & HI
+#' water system tables are copied from the 2010 DB by 01d_copy_water_tables.R
+
 
 ## ===========================================================================
 # Database Pre-reqs  ----
 ## ===========================================================================
 
-con <- dbConnect(duckdb(), 'data/tract_water_system_db.duckdb')
+con <- dbConnect(duckdb(), db_path)
 
 dbExecute(con, "INSTALL spatial")
 dbExecute(con, "LOAD spatial;")
@@ -46,9 +51,25 @@ block_files <-
   block_files[grep('.shp', block_files)]
 
 
-bg_shapefile <- st_read(
-  "C:/Users/js5466/OneDrive - Drexel University/Palmer,Amber's files - Preliminary_data_PWScontam/merged_blockgroups.shp"
-) |>
+bg_shapefile <-
+  if (census_vintage == "2010") {
+    st_read(
+      "C:/Users/js5466/OneDrive - Drexel University/Palmer,Amber's files - Preliminary_data_PWScontam/merged_blockgroups.shp"
+    )
+  } else {
+    sfarrow::st_read_parquet(
+      here::here(
+        'data',
+        'source_data',
+        'census_boundaries',
+        'block_groups',
+        str_glue('bg{vint}_national.parquet')
+      )
+    )
+  }
+
+bg_shapefile <-
+  bg_shapefile |>
   mutate(st_fips = substr(GEOID, 1, 2)) |>
   filter(st_fips %in% c('02', '15'))
 
@@ -63,7 +84,7 @@ tract_shp <-
       'source_data',
       'census_boundaries',
       'tracts',
-      'tract10_national.parquet'
+      str_glue('tract{vint}_national.parquet')
     )
   ) |>
   mutate(st_fips = substr(GEOID, 1, 2)) |>
@@ -73,6 +94,8 @@ tract_shp <-
 ## ============================================================================
 # v2 EPA Water Systems ----
 ## ============================================================================
+#' 2010 only. For other vintages, water tables come from 01d_copy_water_tables.R
+if (census_vintage == "2010") {
 
 ## For shape & geographic operations
 # epa_water_v2_sf <- read_sf(
@@ -144,6 +167,7 @@ map(
   ),
   st_crs
 )
+} # end 2010-only water system prep
 
 ## ====================================================================
 # Function | Ingest Water System & Census data as needed at crs 570 ----
@@ -197,26 +221,28 @@ ingest_geoms(
   source_dat = bg_shapefile,
   crs_info = 3338,
   fips_code = '02',
-  tbl_name = 'ak_block10_group'
+  tbl_name = str_glue('ak_block{vint}_group')
 )
 
 ingest_geoms(
   source_dat = tract_shp,
   crs_info = 3338,
   fips_code = '02',
-  tbl_name = 'ak_tract10'
+  tbl_name = str_glue('ak_tract{vint}')
 )
 
 
-st_geometry(epa_water_v3_sf) <- "Shape"
+if (census_vintage == "2010") {
+  st_geometry(epa_water_v3_sf) <- "Shape"
 
-ingest_geoms(
-  source_dat = epa_water_v3_sf,
-  crs_info = 3338,
-  fips_abbr = 'AK',
-  tbl_name = 'ak_epa_water_v3',
-  type = 'pws'
-)
+  ingest_geoms(
+    source_dat = epa_water_v3_sf,
+    crs_info = 3338,
+    fips_abbr = 'AK',
+    tbl_name = 'ak_epa_water_v3',
+    type = 'pws'
+  )
+}
 
 
 ## Hawaii Calls
@@ -224,26 +250,28 @@ ingest_geoms(
   source_dat = bg_shapefile,
   crs_info = 3759,
   fips_code = '15',
-  tbl_name = 'hi_block10_group'
+  tbl_name = str_glue('hi_block{vint}_group')
 )
 
 ingest_geoms(
   source_dat = tract_shp,
   crs_info = 3759,
   fips_code = '15',
-  tbl_name = 'hi_tract10'
+  tbl_name = str_glue('hi_tract{vint}')
 )
 
 
-st_geometry(epa_water_v3_sf) <- "Shape"
+if (census_vintage == "2010") {
+  st_geometry(epa_water_v3_sf) <- "Shape"
 
-ingest_geoms(
-  source_dat = epa_water_v3_sf,
-  crs_info = 3759,
-  fips_abbr = 'HI',
-  tbl_name = 'hi_epa_water_v3',
-  type = 'pws'
-)
+  ingest_geoms(
+    source_dat = epa_water_v3_sf,
+    crs_info = 3759,
+    fips_abbr = 'HI',
+    tbl_name = 'hi_epa_water_v3',
+    type = 'pws'
+  )
+}
 
 dbDisconnect(con)
 
