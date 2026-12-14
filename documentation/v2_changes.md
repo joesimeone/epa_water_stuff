@@ -7,7 +7,7 @@ are frozen. The code on `main` up to delivery made them.
 **v2** is the same dataset with the bug fixes below. Every v2 file has a `_v2` name and sits next to
 its v1 file. The pipeline (`_config.R`) always builds v2 for 2010 and never writes a v1 file.
 
-Status: **R pipeline run (December 2026); SAS not yet run.** Nothing v2 has been delivered.
+Status: **R pipeline run (December 2026); SAS datasets written to the shared folder 2026-12-14.**
 
 | File | v1 rows | v2 rows |
 |---|---|---|
@@ -69,6 +69,12 @@ the run.
 
 SAS names max out at 32 characters, and `weighted_tract_level_ucmr_contam` is exactly 32, so v2 uses
 short names (the same pattern as the `_tr2000` datasets).
+
+Column types in SAS: v1's CSVs wrote missing values as `NA`, so `proc import` read 137 of the tract
+file's contaminant columns (and 45 PWS columns) as text. v2's `03` writes blanks, so they're numeric.
+In the PWS file, `capture_rate` is now missing (not `Inf`) for the 24 systems that report 0 population
+served; their `inclusion_flag` is still `yes`, as in v1. SAS also cuts six PWS column names to 32
+characters (e.g. `pfospfoa_5_sumpwsmax_weighted_su`), the same as v1.
 
 Unchanged and shared by v1 and v2: ACS (`acs5_2010/`), tree canopy, NDVI and PM2.5. `05` reads exactly
 the files listed in `covariate_files` in `_config.R`, so the v1 arsenic / TTHM and smoking files are

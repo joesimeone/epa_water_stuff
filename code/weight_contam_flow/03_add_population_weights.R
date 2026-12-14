@@ -429,7 +429,10 @@ pws_coverage <-
   left_join(water_sys_pop_served, by = "PWSID") |>
   mutate(
     capture_rate = served_pop / Population_Served_Count,
-    inclusion_flag = if_else(capture_rate >= 0.1, "yes", "no")
+    inclusion_flag = if_else(capture_rate >= 0.1, "yes", "no"),
+    #' Systems reporting 0 population served give Inf. Set to missing after the
+    #' flag (Inf >= 0.1 stays "yes"): an "Inf" in the CSV makes SAS read the column as text.
+    capture_rate = if_else(is.infinite(capture_rate), NA_real_, capture_rate)
   )
 
 
@@ -461,17 +464,21 @@ contam_pws_level <-
 ## =======================================================================
 
 #' Write local | file names carry the vintage suffix ("" for 2010, "_tr2000" for 2000)
+#' na = "": missing values as blanks, not "NA". SAS proc import reads a column
+#' with "NA" in it as text, so every contaminant column became character in SAS.
 tract_out_file <- str_glue('weighted_tract_level_ucmr_contam_wide{out_sfx}.csv')
 pws_out_file <- str_glue('weighted_pws_level_ucmr_contam_wide{out_sfx}.csv')
 
 write_csv(
   contam_tract_level,
-  here::here('data', 'results', tract_out_file)
+  here::here('data', 'results', tract_out_file),
+  na = ""
 )
 
 write_csv(
   contam_pws_level,
-  here::here('data', 'results', pws_out_file)
+  here::here('data', 'results', pws_out_file),
+  na = ""
 )
 
 #' Write to AC One Drive
@@ -480,12 +487,14 @@ write_csv(
 if (write_shared_outputs) {
   write_csv(
     contam_pws_level,
-    file.path(shared_dir, pws_out_file)
+    file.path(shared_dir, pws_out_file),
+    na = ""
   )
 
   write_csv(
     contam_tract_level,
-    file.path(shared_dir, tract_out_file)
+    file.path(shared_dir, tract_out_file),
+    na = ""
   )
 } else {
   cli::cli_alert_info(

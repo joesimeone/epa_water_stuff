@@ -52,11 +52,16 @@ data ucmr_contam_v2;
     rename geoid_c = tract_geoid;
 run;
 
+/* County and state FIPS come in as numbers too (01001 -> 1001). Pad them
+   back to text the same way; leave a missing value blank. */
 data ucmr_tract_fin_v2;
     set ucmr_tract_fin_v2;
+    length co_geoid_c $5 statefp_c $2;
     geoid_c = put(tract_geoid, z11.);
-    drop tract_geoid;
-    rename geoid_c = tract_geoid;
+    if not missing(co_geoid) then co_geoid_c = put(co_geoid, z5.);
+    if not missing(statefp10) then statefp_c = put(statefp10, z2.);
+    drop tract_geoid co_geoid statefp10;
+    rename geoid_c = tract_geoid co_geoid_c = co_geoid statefp_c = statefp10;
 run;
 
 proc contents data = work.ucmr_contam_v2; run;

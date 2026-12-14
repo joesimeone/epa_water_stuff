@@ -6,7 +6,8 @@ This dataset provides census tract-level estimates of drinking water contaminant
 exposure from EPA's Unregulated Contaminant Monitoring Rule (UCMR) program,
 linked with sociodemographic, environmental, and health-behavior covariates.
 Exposure values are population-weighted using areal interpolation between public
-water system (PWS) service area boundaries and 2010 census block groups.
+water system (PWS) service area boundaries and 2010 census block groups (2000 block groups in the
+2000 build).
 
 The final analysis-ready dataset is produced by `code/weight_contam_flow/05_combine_covars.R`.
 
@@ -16,7 +17,7 @@ The final analysis-ready dataset is produced by `code/weight_contam_flow/05_comb
 |-------|-------|-------|
 | 2010 v1 | no suffix (e.g. `ucmr_tract_exposure_covariates.csv`) | Delivered July 2026. Frozen; code at git tag `2010-v1`. |
 | 2010 v2 | `_v2` (SAS: `wtd_tract_ucmr_contam_v2`, `wtd_pws_ucmr_contam_v2`, `ucmr_tract_exp_covars_v2`) | v1 plus fixes for duplicate PWSIDs (#7), missed block group intersections (#8), Weld County smoking, and the UCMR 5 `_5_5` column names. Use for new work. Code at git tag `2010-v2`. |
-| 2000 | `_tr2000` | Same method on 2000 block groups and tracts. See `documentation/tr2000_build.md`. |
+| 2000 | `_tr2000` (SAS: `wtd_tract_ucmr_contam_tr2000`, `ucmr_tract_exp_covars_tr2000`) | Same method on 2000 block groups and tracts, with the v2 fixes. Covariates are on 2000 tracts; how each was made for 2000 (and how PM2.5 differs): `documentation/tr2000_build.md`. SAS written December 2026. |
 
 Scripts build 2010 v2 by default. For the 2000 build, run `Sys.setenv(CENSUS_VINTAGE = "2000")` once
 per R session before sourcing any script. What changed from v1 and the run order:

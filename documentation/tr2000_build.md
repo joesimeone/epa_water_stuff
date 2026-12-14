@@ -5,7 +5,8 @@ block groups and tracts instead of 2010. Everything else in the method is
 unchanged. This doc records what was decided, how to run it, and what's parked
 for later pieces.
 
-Branch: `tract2000` (worktree at `.claude/worktrees/tract2000`).
+Status: **done.** Built on the `tract2000` branch in a worktree; merged into `main` (PR #9), and the
+worktree is removed. SAS datasets written to the shared folder 2026-12-14.
 
 ## Decisions
 
@@ -19,9 +20,32 @@ Branch: `tract2000` (worktree at `.claude/worktrees/tract2000`).
 | DuckDB | A separate file, `data/tract00_water_system_db.duckdb`. Water system tables (CWS + NTNC, CONUS/AK/HI) are copied from the delivered 2010 (v1) DB attached read-only. The v1 DB is never written to; 2010 v2 runs on its own copy, `data/tract_water_system_db_v2.duckdb` (see `documentation/v2_changes.md`). A leftover 2010 table name fails loudly instead of silently mixing vintages. |
 | Code | `code/weight_contam_flow/_config.R` reads `CENSUS_VINTAGE` (default `"2010"`; set `"2000"` for this build) and sets the table suffix (`10`/`00`), DB path, output suffix (`_v2`/`_tr2000`), the exact covariate files 05 reads, and whether OneDrive writes are allowed (off for both until reviewed). Scripts 00–05 source it. With no setting, scripts build 2010 v2. |
 | Outputs (this piece) | `data/results/weighted_tract_level_ucmr_contam_wide_tr2000.csv` (+ the PWS-level `_tr2000` CSV 03 also writes) and SAS `outlib.wtd_tract_ucmr_contam_tr2000` (coverage ≥ 0.5; shortened because SAS names max out at 32 characters). Column names unchanged (`tract_geoid` etc.). **No OneDrive writes from R for 2000** until reviewed. |
-| Worktree data | `data/` (11 GB, gitignored) is a directory junction to the main checkout's `data/`. Every new file has a `00` / `_tr2000` / `_v2` name so no delivered 2010 file is overwritten. |
+| Worktree data | While the build ran in the worktree, its `data/` (11 GB, gitignored) was a directory junction to the main checkout's `data/`. Every new file has a `00` / `_tr2000` / `_v2` name so no delivered 2010 file is overwritten. |
+
+## Covariates: how each was made for 2000 vs 2010
+
+Both vintages have the same covariates, measured for the same years (2008, or the ACS period
+around it). The 2000 build gets each one onto 2000 tracts in one of three ways: rebuilt with the
+same method, computed natively on 2000 tracts, or moved from 2010 tracts. Details and checks are
+in the run order below.
+
+| Covariate | 2010 tracts (v2) | 2000 tracts | How the 2000 version was made |
+|---|---|---|---|
+| **UCMR contaminants** (the exposures) | Weighted by 2010 block group population | Weighted by 2000 block group population (SF1 2000), with every water system intersected again against 2000 block groups and tracts | **Rebuilt from scratch**, same method. Includes the #7 and #8 fixes. |
+| **Arsenic / TTHM** (Six-Year Review) | PWS medians weighted to 2010 tracts, same weights as UCMR | Same PWS medians, weighted to 2000 tracts | **Rebuilt from scratch**, same method. |
+| **ACS** (race/ethnicity, poverty, median household income, education, population density) | 2006–2010 5-year ACS; land area from 2010 TIGER (`ALAND10`) | **2005–2009** 5-year ACS, the last release on 2000 tract boundaries; land area from 2000 TIGER (`ALAND00`) | **Native**, no crosswalk. Same variables. Median household income is in **2009 dollars**, not 2010. 29 covered tracts (0.06%) have no ACS match because their tract codes changed by 2009; they're left missing. |
+| **Tree canopy** (2008) | Zonal means on 2010 tracts | Zonal means on 2000 tracts. CONUS: HEAT's 2000-tract zonal stats, 2008. AK/HI: the same 2008 USFS rasters as 2010. | **Native.** Recomputed zonally. |
+| **NDVI** (2008, Landsat 5 + 7, water-masked) | Google Earth Engine zonal stats on 2010 tracts | Google Earth Engine zonal stats on 2000 tracts, same settings | **Native.** Recomputed zonally. Same-ID tracts match 2010 at r = 0.998. |
+| **Smoking prevalence** (county, Dwyer-Lindgren et al.) | County estimates keyed to 2010 county FIPS | The same estimates, re-keyed to 2000 county FIPS | **Same values, re-keyed.** Four 2000 counties that no longer existed by 2010 take their successor's value: Clifton Forge city, VA → Alleghany, plus three Alaska areas. The Weld County fix is in both vintages. |
+| **PM2.5** (2008 annual mean, EPA downscaler) | Daily downscaler estimates averaged per 2010 tract | 2010 tract values moved to 2000 tracts with the HEAT population-weighted crosswalk | **Crosswalked, not native.** The downscaler output only exists on 2010 tracts. CONUS only; 34 tracts get no value. Adds `pm25_w_coverage`. |
+
+Columns differ from 2010 only by `aland00` / `statefp00` (for `aland10` / `statefp10`) and the extra
+`pm25_w_coverage`. For methods text: say that PM2.5 is crosswalked and income is in 2009 dollars.
 
 ## One-time setup (in the worktree)
+
+These steps were for the `tract2000` worktree, now removed. On `main`, run from the main checkout:
+only steps 2 and 4 apply, and `here` resolves to `C:/git/epa_water_stuff`.
 
 1. **Link `data/`** (PowerShell or cmd, from anywhere):
 
@@ -71,9 +95,10 @@ when it loads the config. If it says 2010, stop.
 | ✓ | `checks/check_tr2000_build.R` §3 | UCMR systems matched vs 2010, block group weight sums. |
 | 3 | `03_add_population_weights.R` | Weights + `_tr2000` CSVs in `data/results/`. |
 | ✓ | `checks/check_tr2000_build.R` §4–5 | 2000 vs 2010: served pop per PWS, coverage, national means, Delaware. |
-| 5 | `05_combine_covars.R` | After all covariates below. Joins them onto the ≥50% coverage tracts. Writes `data/results/ucmr_tract_exposure_covariates_tr2000.csv` (47,738 tracts × 180 columns). |
+| 5 | `05_combine_covars.R` | After all covariates below. Joins them onto the ≥50% coverage tracts. Writes `data/results/ucmr_tract_exposure_covariates_tr2000.csv` (48,126 tracts × 180 columns; 211.4M people). |
 | ✓ | `checks/check_tr2000_build.R` §12 | Combined file vs the delivered 2010 file: columns, missing shares and population-weighted means per covariate. |
-| SAS | `save_sas_files_tr2000.sas` | After review. Writes two `_tr2000` SAS datasets to the shared folder: the weighted contaminants (`wtd_tract_ucmr_contam_tr2000`) and the combined file (`ucmr_tract_exp_covars_tr2000`). |
+| SAS | `save_sas_files_tr2000.sas` | After review. Writes two `_tr2000` SAS datasets to the shared folder: the weighted contaminants (`wtd_tract_ucmr_contam_tr2000`) and the combined file (`ucmr_tract_exp_covars_tr2000`). **Done 2026-12-14**, both 48,126 tracts; they match their CSVs. 03 writes missing values as blanks, so the contaminant columns are numeric in SAS (in the delivered 2010 v1 datasets they're text, because v1's CSVs have `NA`). |
+| ✓ | `checks/check_sas_tract_outputs.R` | After both SAS scripts (2000 and 2010 v2). Reads the four tract SAS datasets back and checks them against their CSVs (rows, columns, types, every value, IDs), checks value ranges and states, checks the combined file against the weighted file, and compares 2000 with 2010. Prints pass / noted / fail and stops if anything fails. |
 
 ### Covariates
 
@@ -92,7 +117,7 @@ when it loads the config. If it says 2010, stop.
 | Tree canopy | `code/covariates_prep/mlrc_land_cover/01_combine_2008_tree_canopy.R` | Needs the shared drive. CONUS: HEAT's `mrlc/data/tract00_zonal_stats/tree_canopy` (zonal means computed on 2000 tracts; 64,878 tracts per year), filtered to 2008; `valid_frac` dropped to match the 2010 columns. AK / HI: the same 2008 USFS rasters as 2010 (`00_get_alaska_hi_tree_can.R`, unchanged), zonal means on `tigris::tracts(year = 2000)`. Writes `data/covariates_tr2000/mlrc_land_cover/tract00_tree_canopy_08.csv` (`GEOID00`, `tree_can`, `measure`, `year`, `st_fips`). |
 | ✓ | `checks/check_tr2000_build.R` §9 | Build tracts with no row / no value by region, population-weighted mean vs 2010, same-ID tract agreement. The 121 CONUS tracts missing from HEAT's zonal stats all have zero population. |
 | Arsenic / TTHM | `code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R` | Same weighting as `03` (UCMR-system weights, with the #7 duplicate fix) applied to the Six-Year Review PWS medians (`data/covariates/epa_6yr_review/arsenic_tthm_medians.csv`, same for both vintages). Reads the 2000 DuckDB. Writes `data/covariates_tr2000/epa_6yr_review/weighted_tract_level_syr6_contam_wide_tr2000.csv`. Rerun after any change to the block group tables (#8). |
-| ✓ | `checks/check_tr2000_build.R` §10 | Same tracts and served population as the 2000 UCMR results; weighted means vs 2010 (arsenic 0.303 vs 0.298, TTHM 28.1 vs 28.0). |
+| ✓ | `checks/check_tr2000_build.R` §10 | Same tracts and served population as the 2000 UCMR results; weighted means vs 2010 (arsenic 0.302 vs 0.296, TTHM 28.1 vs 27.9, against 2010 v2). |
 | NDVI (1) | `code/covariates_prep/ndvi/export_tracts_for_gee.R` | Writes `data/covariates_tr2000/ndvi/gee_upload/gee_tract00_national.zip` (the build's 2000 tracts with `GISJOIN` / `GEOID`; 65,322 with geometry, 121 empty ones left out) and `gee_tract10_watermask_test.zip` (8 test tracts, 2010). Upload both to Earth Engine as table assets. |
 | NDVI (2) | `code/covariates_prep/ndvi/gee_check_watermask_2010.js` (GEE) | Confirms the water-mask step behind the delivered 2010 file, which isn't in the original script (`gee_tract_ndvi_2008.js`). **Done 2026-12-04:** Hansen `datamask == 1` on the per-pixel composite reproduces the delivered values to rounding (~1e-9) in 7 of 8 tracts; one all-water tract is off by 2.6e-5. Without the mask, water-heavy tracts are off by 0.1–0.36. |
 | NDVI (3) | `code/covariates_prep/ndvi/gee_tract00_ndvi_2008_watermask.js` (GEE) | 2008 Landsat 5 + 7 NDVI (mean / median / max / obs count) on 2000 tracts, water-masked, same settings as 2010. Native to 2000 tracts (no crosswalk). Exports `tract2000_L5L7C2L2_NDVI_mean_median_max_2008_watermask.csv` to Drive; save it to `data/covariates_tr2000/ndvi/`. **Done:** 65,322 tracts. `05` reads it directly: it rebuilds the tract ID from `GISJOIN` (as for 2010), checks it matches GEE's `GEOID`, and drops `system:index` / `.geo`. |
@@ -103,10 +128,10 @@ which differ from the 2000 codes in a few places: new or merged counties (Broomf
 Boulder / Adams; Clifton Forge VA into Alleghany; the AK reorganisations), recoded tracts with the
 same last four digits (several Iowa counties, e.g. Cass `990200` → `190200`; Wilson TX), and a few
 splits (Bibb AL, Dubuque IA). 74 build tracts (~265k people) have no ACS match; after the ≥50%
-coverage filter that's **29 of 47,738 tracts (0.06%, ~126k people)**, which get missing ACS values.
-Not recoded because it's negligible for a national analysis. Note this in the 2000 data dictionary.
+coverage filter that's **29 of 48,126 tracts (0.06%, ~126k people)**, which get missing ACS values.
+Not recoded because it's negligible for a national analysis. Noted in the data dictionary.
 
-**PM2.5 is crosswalked, not native.** Unlike ACS, smoking and (planned) tree canopy, the 2008
+**PM2.5 is crosswalked, not native.** Unlike ACS, smoking, tree canopy and NDVI, the 2008
 downscaler output is only on 2010 tracts, so it is moved onto 2000 tracts with the HEAT study's
 population-weighted crosswalk. Say this in the methods. The HEAT study's own 2000-tract file
 (`seasonal_aq_covars_00tract.parquet`) wasn't used because it only has astronomical winter and summer
@@ -150,14 +175,16 @@ so that read was dropped.
 ## Parked for later pieces
 
 - **Missed block group intersections ([issue #8](https://github.com/joesimeone/epa_water_stuff/issues/8))**:
-  fix implemented in `02` (block group pairs from the tract intersections, no `SPATIAL_JOIN`). Still to
-  do: re-run 2a → 2 → 3 → arsenic / TTHM → 05 for 2000 and the checks. The `sf` check of the tract tables
-  in the issue hasn't been run.
+  fix implemented in `02` (block group pairs from the tract intersections, no `SPATIAL_JOIN`). **Done for
+  2000:** 2a → 2 → 3 → arsenic / TTHM → 05 re-run 2026-12-08; all `check_tr2000_build.R` sections re-run
+  2026-12-14 against 2010 v2 (numbers above are from that run). The `sf` check of the tract tables
+  (`checks/check_tract_pairs_sf.R`) is separate.
 - **2010 v2**: see `documentation/v2_changes.md` for the run order and `checks/check_2010_v2.R`.
 
-- **04 (Shiny long files)** and the **2000 data dictionary** (start from
-  `ucmr_tract_analytic_data_dictionary.csv`; note the ACS gaps, crosswalked PM2.5, 2009-dollar income,
-  `aland00` / `statefp00`, and `pm25_w_coverage`).
+- **04 (Shiny long files)** for 2000.
+- **Data dictionary**: done in the shared `ucmr_tract_analytic_data_dictionary.csv`, which notes the
+  `_tr2000` differences (2005–2009 ACS and its gaps, 2009-dollar income, crosswalked PM2.5, 2000-tract
+  tree canopy / NDVI, re-keyed smoking, `aland00` / `statefp00`, `pm25_w_coverage`).
 - **2010 data dictionary vs the delivered file**: the dictionary lists `fts62_medcws_weighted` etc.
   with no `_5`. The delivered file has `fts62_5_5_…`, `pfba_5_5_…`, `pfhxa_5_5_…`, `pfpea_5_5_…`
   (a double rename from re-running the chunk). 05 now gives `_5`. The delivered file also has
