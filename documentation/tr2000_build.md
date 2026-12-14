@@ -98,6 +98,7 @@ when it loads the config. If it says 2010, stop.
 | 5 | `05_combine_covars.R` | After all covariates below. Joins them onto the ≥50% coverage tracts. Writes `data/results/ucmr_tract_exposure_covariates_tr2000.csv` (48,126 tracts × 180 columns; 211.4M people). |
 | ✓ | `checks/check_tr2000_build.R` §12 | Combined file vs the delivered 2010 file: columns, missing shares and population-weighted means per covariate. |
 | SAS | `save_sas_files_tr2000.sas` | After review. Writes two `_tr2000` SAS datasets to the shared folder: the weighted contaminants (`wtd_tract_ucmr_contam_tr2000`) and the combined file (`ucmr_tract_exp_covars_tr2000`). **Done 2026-12-14**, both 48,126 tracts; they match their CSVs. 03 writes missing values as blanks, so the contaminant columns are numeric in SAS (in the delivered 2010 v1 datasets they're text, because v1's CSVs have `NA`). |
+| ✓ | `checks/check_sas_tract_outputs.R` | After both SAS scripts (2000 and 2010 v2). Reads the four tract SAS datasets back and checks them against their CSVs (rows, columns, types, every value, IDs), checks value ranges and states, checks the combined file against the weighted file, and compares 2000 with 2010. Prints pass / noted / fail and stops if anything fails. |
 
 ### Covariates
 
