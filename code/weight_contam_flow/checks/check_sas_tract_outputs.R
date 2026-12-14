@@ -186,13 +186,15 @@ for (i in seq_len(nrow(datasets))) {
 
   id <- s$tract_geoid
   record("1", d$sas, "tract_geoid has no blanks or duplicates",
-         !anyNA(id) && !anyDuplicated(id))
+         !anyNA(id) && all(id != "") && !anyDuplicated(id))
   record("1", d$sas, "same tracts as CSV", setequal(id, csv$tract_geoid))
 
   #' tract, county and state IDs: text of the right width, digits only
   ids <- intersect(names(id_cols), names(s))
+  #' A missing ID is blank in SAS; only filled-in values have to be padded digits
   bad_ids <- ids[!map_lgl(ids, \(cn) {
-    is.character(s[[cn]]) && all(str_detect(s[[cn]], str_glue("^[0-9]{{{id_cols[[cn]]}}}$")), na.rm = TRUE)
+    x <- s[[cn]]
+    is.character(x) && all(str_detect(x[!is.na(x) & x != ""], str_glue("^[0-9]{{{id_cols[[cn]]}}}$")))
   })]
   record("1", d$sas, "ID columns are zero-padded text", !length(bad_ids),
          if (length(bad_ids)) {
@@ -200,10 +202,12 @@ for (i in seq_len(nrow(datasets))) {
                   map_chr(bad_ids, \(cn) as.character(s[[cn]][1])), ")", collapse = ", ")
          } else paste(ids, collapse = ", "))
 
-  #' ID columns are checked above, so a numeric co_geoid fails once, not twice
-  bad <- value_mismatches(s, csv, setdiff(common, names(id_cols)))
-  record("1", d$sas, "every other value matches CSV", !length(bad),
-         if (length(bad)) fmt_bad(bad) else str_glue("{length(setdiff(common, names(id_cols)))} columns"))
+  #' IDs that failed the format check above are left out, so a numeric co_geoid
+  #' fails once, not twice. Padded IDs are compared like any other column.
+  cols <- setdiff(common, c("tract_geoid", bad_ids))
+  bad <- value_mismatches(s, csv, cols)
+  record("1", d$sas, "every value matches CSV", !length(bad),
+         if (length(bad)) fmt_bad(bad) else str_glue("{length(cols)} columns"))
 }
 
 if (!length(sas)) stop("No SAS datasets could be read; nothing more to check.", call. = FALSE)
