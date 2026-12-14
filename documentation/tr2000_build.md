@@ -5,7 +5,8 @@ block groups and tracts instead of 2010. Everything else in the method is
 unchanged. This doc records what was decided, how to run it, and what's parked
 for later pieces.
 
-Branch: `tract2000` (worktree at `.claude/worktrees/tract2000`).
+Status: **done.** Built on the `tract2000` branch in a worktree; merged into `main` (PR #9), and the
+worktree is removed. SAS datasets written to the shared folder 2026-12-14.
 
 ## Decisions
 
@@ -19,9 +20,12 @@ Branch: `tract2000` (worktree at `.claude/worktrees/tract2000`).
 | DuckDB | A separate file, `data/tract00_water_system_db.duckdb`. Water system tables (CWS + NTNC, CONUS/AK/HI) are copied from the delivered 2010 (v1) DB attached read-only. The v1 DB is never written to; 2010 v2 runs on its own copy, `data/tract_water_system_db_v2.duckdb` (see `documentation/v2_changes.md`). A leftover 2010 table name fails loudly instead of silently mixing vintages. |
 | Code | `code/weight_contam_flow/_config.R` reads `CENSUS_VINTAGE` (default `"2010"`; set `"2000"` for this build) and sets the table suffix (`10`/`00`), DB path, output suffix (`_v2`/`_tr2000`), the exact covariate files 05 reads, and whether OneDrive writes are allowed (off for both until reviewed). Scripts 00–05 source it. With no setting, scripts build 2010 v2. |
 | Outputs (this piece) | `data/results/weighted_tract_level_ucmr_contam_wide_tr2000.csv` (+ the PWS-level `_tr2000` CSV 03 also writes) and SAS `outlib.wtd_tract_ucmr_contam_tr2000` (coverage ≥ 0.5; shortened because SAS names max out at 32 characters). Column names unchanged (`tract_geoid` etc.). **No OneDrive writes from R for 2000** until reviewed. |
-| Worktree data | `data/` (11 GB, gitignored) is a directory junction to the main checkout's `data/`. Every new file has a `00` / `_tr2000` / `_v2` name so no delivered 2010 file is overwritten. |
+| Worktree data | While the build ran in the worktree, its `data/` (11 GB, gitignored) was a directory junction to the main checkout's `data/`. Every new file has a `00` / `_tr2000` / `_v2` name so no delivered 2010 file is overwritten. |
 
 ## One-time setup (in the worktree)
+
+These steps were for the `tract2000` worktree, now removed. On `main`, run from the main checkout:
+only steps 2 and 4 apply, and `here` resolves to `C:/git/epa_water_stuff`.
 
 1. **Link `data/`** (PowerShell or cmd, from anywhere):
 
@@ -73,7 +77,7 @@ when it loads the config. If it says 2010, stop.
 | ✓ | `checks/check_tr2000_build.R` §4–5 | 2000 vs 2010: served pop per PWS, coverage, national means, Delaware. |
 | 5 | `05_combine_covars.R` | After all covariates below. Joins them onto the ≥50% coverage tracts. Writes `data/results/ucmr_tract_exposure_covariates_tr2000.csv` (47,738 tracts × 180 columns). |
 | ✓ | `checks/check_tr2000_build.R` §12 | Combined file vs the delivered 2010 file: columns, missing shares and population-weighted means per covariate. |
-| SAS | `save_sas_files_tr2000.sas` | After review. Writes two `_tr2000` SAS datasets to the shared folder: the weighted contaminants (`wtd_tract_ucmr_contam_tr2000`) and the combined file (`ucmr_tract_exp_covars_tr2000`). |
+| SAS | `save_sas_files_tr2000.sas` | After review. Writes two `_tr2000` SAS datasets to the shared folder: the weighted contaminants (`wtd_tract_ucmr_contam_tr2000`) and the combined file (`ucmr_tract_exp_covars_tr2000`). **Done 2026-12-14**, both 48,126 tracts; they match their CSVs. 03 writes missing values as blanks, so the contaminant columns are numeric in SAS (in the delivered 2010 v1 datasets they're text, because v1's CSVs have `NA`). |
 
 ### Covariates
 
