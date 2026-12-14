@@ -142,28 +142,28 @@ germanium_detectcws,binary (0/1/NA),Any cws had germanium detection,UCMR (script
 manganese_detectcws,binary (0/1/NA),Any cws had manganese detection,UCMR (script 03),tract
 cws_coverage_proportion,numeric (0-1),Proportion of tract total population served by UCMR cws (ct_pop_cws / tract_total_pop); tracts <0.5 excluded,Derived (script 03),tract
 prop_no_cws,numeric (0-1),Estimated proportion of tract population NOT served by any UCMR cws (1 - cws_coverage_proportion),Derived (script 03),tract
-name,character,Census tract name from ACS (e.g. 'Census Tract 201 Autauga County Alabama'),ACS 5-year 2010 via tidycensus,tract
-race_total_e,integer,Total population (ACS estimate; denominator for race shares),ACS 5-year 2010 (B03002_001),tract
-race_whitenh,numeric (0-1),Proportion non-Hispanic White,ACS 5-year 2010 (B03002_003),tract
-race_blacknh,numeric (0-1),Proportion non-Hispanic Black,ACS 5-year 2010 (B03002_004),tract
-race_asiannh,numeric (0-1),Proportion non-Hispanic Asian,ACS 5-year 2010 (B03002_006),tract
-race_hisp,numeric (0-1),Proportion Hispanic/Latino,ACS 5-year 2010 (B03002_012),tract
-race_multiplenh,numeric (0-1),Proportion non-Hispanic multiracial,ACS 5-year 2010 (B03002_009),tract
-race_othernh,numeric (0-1),Proportion non-Hispanic other (AIAN + NHPI + other),ACS 5-year 2010 (B03002_005+007+008),tract
-pov_allage,numeric (0-1),Poverty rate all ages (below poverty / total),ACS 5-year 2010 (B17001),tract
-medhhinc,numeric,Median household income (dollars),ACS 5-year 2010 (B19013_001),tract
-pct_hsplus,numeric (0-1),Proportion of population 25+ with high school degree or higher,ACS 5-year 2010 (B15002),tract
+name,character,Census tract name from ACS (e.g. 'Census Tract 201 Autauga County Alabama'),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) via tidycensus,tract
+race_total_e,integer,Total population (ACS estimate; denominator for race shares); in the _tr2000 build all ACS columns are missing for 29 tracts whose 2000 tract code has no 2005-2009 ACS match,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_001),tract
+race_whitenh,numeric (0-1),Proportion non-Hispanic White,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_003),tract
+race_blacknh,numeric (0-1),Proportion non-Hispanic Black,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_004),tract
+race_asiannh,numeric (0-1),Proportion non-Hispanic Asian,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_006),tract
+race_hisp,numeric (0-1),Proportion Hispanic/Latino,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_012),tract
+race_multiplenh,numeric (0-1),Proportion non-Hispanic multiracial,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_009),tract
+race_othernh,numeric (0-1),Proportion non-Hispanic other (AIAN + NHPI + other),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_005+007+008),tract
+pov_allage,numeric (0-1),Poverty rate all ages (below poverty / total),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B17001),tract
+medhhinc,numeric,Median household income (2010 dollars; 2009 dollars in the _tr2000 build),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B19013_001),tract
+pct_hsplus,numeric (0-1),Proportion of population 25+ with high school degree or higher,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B15002),tract
 aland10,numeric,Land area in square meters (from TIGER/Line),Census TIGER 2010 via tigris,tract
 aland00,numeric,Land area in square meters (from TIGER/Line); replaces aland10 in the _tr2000 build,Census TIGER 2000,tract
-pop_density_sqkm,numeric,Population density per square kilometer (race_total_e / aland10 in km2),Derived from ACS + TIGER,tract
-tree_can,numeric,Mean tree canopy cover percentage (zonal mean of NLCD pixels within tract),MRLC NLCD Tree Canopy 2008,tract
+pop_density_sqkm,numeric,Population density per square kilometer (race_total_e / aland10 in km2; aland00 in the _tr2000 build),Derived from ACS + TIGER,tract
+tree_can,numeric,Mean tree canopy cover percentage (zonal mean of NLCD pixels within tract); zonal means on 2000 tracts in the _tr2000 build,MRLC NLCD Tree Canopy 2008,tract
 gisjoin,character,NHGIS-style tract identifier from NDVI source data,GEE / NHGIS,tract
-ndvi_max,numeric,Maximum growing-season NDVI value (water-masked),Landsat 5/7 via GEE 2008,tract
-ndvi_mean,numeric,Mean growing-season NDVI value (water-masked),Landsat 5/7 via GEE 2008,tract
-ndvi_median,numeric,Median growing-season NDVI value (water-masked),Landsat 5/7 via GEE 2008,tract
-nobs_mean,numeric,Mean number of valid Landsat observations per pixel within tract,Landsat 5/7 via GEE 2008,tract
-mean_pm25_value,numeric,Annual mean PM2.5 concentration (ug/m3) from EPA downscaler model,EPA RSIG Downscaler 2008,tract
-mean_pm25_sd,numeric,Annual mean standard error of PM2.5 downscaler estimate (ug/m3),EPA RSIG Downscaler 2008,tract
+ndvi_max,numeric,Maximum growing-season NDVI value (water-masked); computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+ndvi_mean,numeric,Mean growing-season NDVI value (water-masked); computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+ndvi_median,numeric,Median growing-season NDVI value (water-masked); computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+nobs_mean,numeric,Mean number of valid Landsat observations per pixel within tract; computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+mean_pm25_value,numeric,Annual mean PM2.5 concentration (ug/m3) from EPA downscaler model; _tr2000 build: moved from 2010 tracts with a population-weighted crosswalk (see pm25_w_coverage),EPA RSIG Downscaler 2008,tract
+mean_pm25_sd,numeric,Annual mean standard error of PM2.5 downscaler estimate (ug/m3); _tr2000 build: moved from 2010 tracts with a population-weighted crosswalk (see pm25_w_coverage),EPA RSIG Downscaler 2008,tract
 pm25_w_coverage,numeric (0-1),_tr2000 build only: share of the 2000 tract (by crosswalk weight) covered by 2010 tracts with a PM2.5 value,Derived (crosswalk_pm25_tract00.R),tract
 arsenic_fin_median_weighted,numeric,Population-weighted median arsenic concentration from EPA 6-year review (SYR 2-4),EPA Six-Year Review (code/epa_6yr_treview/),tract
 tthm_fin_median_weighted,numeric,Population-weighted median TTHM concentration from EPA 6-year review (SYR 2-4),EPA Six-Year Review (code/epa_6yr_treview/),tract
@@ -175,7 +175,7 @@ co_geoid,character (5-digit FIPS),County FIPS code (derived from first 5 chars o
 county_name_clean,character,County name from smoking prevalence source data,Dwyer-Lindgren et al.,county
 statefp10,character (2-digit FIPS),State FIPS code from smoking prevalence source,Dwyer-Lindgren et al.,county
 statefp00,character (2-digit FIPS),State FIPS code; replaces statefp10 in the _tr2000 build,Dwyer-Lindgren et al.,county
-smoking_prev,numeric,Modeled total smoking prevalence (%) for the county in 2008,Dwyer-Lindgren et al. (PMC3987818),county
+smoking_prev,numeric,Modeled total smoking prevalence (%) for the county in 2008; _tr2000 build: same estimates re-keyed to 2000 county FIPS,Dwyer-Lindgren et al. (PMC3987818),county
 smoking_prev_lower,numeric,Lower bound of smoking prevalence confidence interval,Dwyer-Lindgren et al.,county
 smoking_prev_upper,numeric,Upper bound of smoking prevalence confidence interval,Dwyer-Lindgren et al.,county
 measure,character,"Label carried over from the tree canopy file (always ""tree_canopy"")",MRLC/NLCD tree canopy file,tract
