@@ -1,181 +1,182 @@
 variable,type,description,source,geography
 tract_geoid,character (11-digit FIPS),Census tract identifier (2010 tracts; 2000 tracts in the _tr2000 build),Census / derived,tract
-dcpa_medcws_weighted,numeric,Population-weighted median DCPA (pesticide) concentration across cws samples,UCMR (script 03),tract
-dcpa_maxcws_weighted,numeric,Population-weighted max DCPA concentration across cws samples,UCMR (script 03),tract
-perchlorate_medcws_weighted,numeric,Population-weighted median perchlorate concentration,UCMR (script 03),tract
-perchlorate_maxcws_weighted,numeric,Population-weighted max perchlorate concentration,UCMR (script 03),tract
-dichloroethane11_medcws_weighted,numeric,Population-weighted median 1-1-dichloroethane (VOC) concentration,UCMR (script 03),tract
-dichloroethane11_maxcws_weighted,numeric,Population-weighted max 1-1-dichloroethane concentration,UCMR (script 03),tract
-dioxane14_medcws_weighted,numeric,Population-weighted median 1-4-dioxane (solvent) concentration,UCMR (script 03),tract
-dioxane14_maxcws_weighted,numeric,Population-weighted max 1-4-dioxane concentration,UCMR (script 03),tract
-hcfc22_medcws_weighted,numeric,Population-weighted median HCFC-22 (refrigerant/VOC) concentration,UCMR (script 03),tract
-hcfc22_maxcws_weighted,numeric,Population-weighted max HCFC-22 concentration,UCMR (script 03),tract
-halon1011_medcws_weighted,numeric,Population-weighted median Halon 1011 (fire suppressant/VOC) concentration,UCMR (script 03),tract
-halon1011_maxcws_weighted,numeric,Population-weighted max Halon 1011 concentration,UCMR (script 03),tract
-pfbs_3_medcws_weighted,numeric,Population-weighted median PFBS (UCMR3) concentration,UCMR (script 03),tract
-pfbs_3_maxcws_weighted,numeric,Population-weighted max PFBS (UCMR3) concentration,UCMR (script 03),tract
-pfhpa_3_medcws_weighted,numeric,Population-weighted median PFHpA (UCMR3) concentration,UCMR (script 03),tract
-pfhpa_3_maxcws_weighted,numeric,Population-weighted max PFHpA (UCMR3) concentration,UCMR (script 03),tract
-pfhxs_3_medcws_weighted,numeric,Population-weighted median PFHxS (UCMR3) concentration,UCMR (script 03),tract
-pfhxs_3_maxcws_weighted,numeric,Population-weighted max PFHxS (UCMR3) concentration,UCMR (script 03),tract
-pfna_3_medcws_weighted,numeric,Population-weighted median PFNA (UCMR3) concentration,UCMR (script 03),tract
-pfna_3_maxcws_weighted,numeric,Population-weighted max PFNA (UCMR3) concentration,UCMR (script 03),tract
-pfoa_3_medcws_weighted,numeric,Population-weighted median PFOA (UCMR3) concentration,UCMR (script 03),tract
-pfoa_3_maxcws_weighted,numeric,Population-weighted max PFOA (UCMR3) concentration,UCMR (script 03),tract
-pfos_3_medcws_weighted,numeric,Population-weighted median PFOS (UCMR3) concentration,UCMR (script 03),tract
-pfos_3_maxcws_weighted,numeric,Population-weighted max PFOS (UCMR3) concentration,UCMR (script 03),tract
-pfasany_3_sumcwsmed_weighted,numeric,Population-weighted sum of all PFAS medians (UCMR3),UCMR (script 03),tract
-pfasany_3_sumcwsmax_weighted,numeric,Population-weighted sum of all PFAS maxes (UCMR3),UCMR (script 03),tract
-pfospfoa_3_sumcwsmax_weighted,numeric,Population-weighted sum of PFOS+PFOA max values (UCMR3),UCMR (script 03),tract
-pfba_5_medcws_weighted,numeric,Population-weighted median PFBA concentration (UCMR5). v1 file: pfba_5_5_medcws_weighted,UCMR (script 03),tract
-pfba_5_maxcws_weighted,numeric,Population-weighted max PFBA concentration (UCMR5). v1 file: pfba_5_5_maxcws_weighted,UCMR (script 03),tract
-pfbs_5_medcws_weighted,numeric,Population-weighted median PFBS (UCMR5) concentration,UCMR (script 03),tract
-pfbs_5_maxcws_weighted,numeric,Population-weighted max PFBS (UCMR5) concentration,UCMR (script 03),tract
-pfhpa_5_medcws_weighted,numeric,Population-weighted median PFHpA (UCMR5) concentration,UCMR (script 03),tract
-pfhpa_5_maxcws_weighted,numeric,Population-weighted max PFHpA (UCMR5) concentration,UCMR (script 03),tract
-pfhxa_5_medcws_weighted,numeric,Population-weighted median PFHxA concentration (UCMR5). v1 file: pfhxa_5_5_medcws_weighted,UCMR (script 03),tract
-pfhxa_5_maxcws_weighted,numeric,Population-weighted max PFHxA concentration (UCMR5). v1 file: pfhxa_5_5_maxcws_weighted,UCMR (script 03),tract
-pfhxs_5_medcws_weighted,numeric,Population-weighted median PFHxS (UCMR5) concentration,UCMR (script 03),tract
-pfhxs_5_maxcws_weighted,numeric,Population-weighted max PFHxS (UCMR5) concentration,UCMR (script 03),tract
-pfna_5_medcws_weighted,numeric,Population-weighted median PFNA (UCMR5) concentration,UCMR (script 03),tract
-pfna_5_maxcws_weighted,numeric,Population-weighted max PFNA (UCMR5) concentration,UCMR (script 03),tract
-pfoa_5_medcws_weighted,numeric,Population-weighted median PFOA (UCMR5) concentration,UCMR (script 03),tract
-pfoa_5_maxcws_weighted,numeric,Population-weighted max PFOA (UCMR5) concentration,UCMR (script 03),tract
-pfos_5_medcws_weighted,numeric,Population-weighted median PFOS (UCMR5) concentration,UCMR (script 03),tract
-pfos_5_maxcws_weighted,numeric,Population-weighted max PFOS (UCMR5) concentration,UCMR (script 03),tract
-pfpea_5_medcws_weighted,numeric,Population-weighted median PFPeA concentration (UCMR5). v1 file: pfpea_5_5_medcws_weighted,UCMR (script 03),tract
-pfpea_5_maxcws_weighted,numeric,Population-weighted max PFPeA concentration (UCMR5). v1 file: pfpea_5_5_maxcws_weighted,UCMR (script 03),tract
-pfasany_5t_sumcwsmed_weighted,numeric,Population-weighted sum of all PFAS medians (UCMR5 total),UCMR (script 03),tract
-pfasany_5t_sumcwsmax_weighted,numeric,Population-weighted sum of all PFAS maxes (UCMR5 total),UCMR (script 03),tract
-pfasany_5_sumcwsmed_weighted,numeric,Population-weighted sum of all PFAS medians (UCMR5),UCMR (script 03),tract
-pfasany_5_sumcwsmax_weighted,numeric,Population-weighted sum of all PFAS maxes (UCMR5),UCMR (script 03),tract
-pfospfoa_5_sumcwsmax_weighted,numeric,Population-weighted sum of PFOS+PFOA max values (UCMR5),UCMR (script 03),tract
-pfoa_35_maxcws_weighted,numeric,Population-weighted max PFOA (harmonized UCMR 3+5),UCMR (script 03),tract
-pfoa_35_medcws_weighted,numeric,Population-weighted median PFOA (harmonized UCMR 3+5),UCMR (script 03),tract
-pfos_35_maxcws_weighted,numeric,Population-weighted max PFOS (harmonized UCMR 3+5),UCMR (script 03),tract
-pfos_35_medcws_weighted,numeric,Population-weighted median PFOS (harmonized UCMR 3+5),UCMR (script 03),tract
-pfna_35_maxcws_weighted,numeric,Population-weighted max PFNA (harmonized UCMR 3+5),UCMR (script 03),tract
-pfna_35_medcws_weighted,numeric,Population-weighted median PFNA (harmonized UCMR 3+5),UCMR (script 03),tract
-pfhxs_35_maxcws_weighted,numeric,Population-weighted max PFHxS (harmonized UCMR 3+5),UCMR (script 03),tract
-pfhxs_35_medcws_weighted,numeric,Population-weighted median PFHxS (harmonized UCMR 3+5),UCMR (script 03),tract
-pfbs_35_maxcws_weighted,numeric,Population-weighted max PFBS (harmonized UCMR 3+5),UCMR (script 03),tract
-pfbs_35_medcws_weighted,numeric,Population-weighted median PFBS (harmonized UCMR 3+5),UCMR (script 03),tract
-pfhpa_35_maxcws_weighted,numeric,Population-weighted max PFHpA (harmonized UCMR 3+5),UCMR (script 03),tract
-pfhpa_35_medcws_weighted,numeric,Population-weighted median PFHpA (harmonized UCMR 3+5),UCMR (script 03),tract
-chlorate_medcws_weighted,numeric,Population-weighted median chlorate (DBP) concentration,UCMR (script 03),tract
-chlorate_maxcws_weighted,numeric,Population-weighted max chlorate concentration,UCMR (script 03),tract
-chromium_medcws_weighted,numeric,Population-weighted median total chromium concentration,UCMR (script 03),tract
-chromium_maxcws_weighted,numeric,Population-weighted max total chromium concentration,UCMR (script 03),tract
-chromium6_medcws_weighted,numeric,Population-weighted median hexavalent chromium concentration,UCMR (script 03),tract
-chromium6_maxcws_weighted,numeric,Population-weighted max hexavalent chromium concentration,UCMR (script 03),tract
-cobalt_medcws_weighted,numeric,Population-weighted median cobalt concentration,UCMR (script 03),tract
-cobalt_maxcws_weighted,numeric,Population-weighted max cobalt concentration,UCMR (script 03),tract
-molybdenum_medcws_weighted,numeric,Population-weighted median molybdenum concentration,UCMR (script 03),tract
-molybdenum_maxcws_weighted,numeric,Population-weighted max molybdenum concentration,UCMR (script 03),tract
-strontium_medcws_weighted,numeric,Population-weighted median strontium concentration,UCMR (script 03),tract
-strontium_maxcws_weighted,numeric,Population-weighted max strontium concentration,UCMR (script 03),tract
-vanadium_medcws_weighted,numeric,Population-weighted median vanadium concentration,UCMR (script 03),tract
-vanadium_maxcws_weighted,numeric,Population-weighted max vanadium concentration,UCMR (script 03),tract
-fts62_5_medcws_weighted,numeric,Population-weighted median 6:2 FTS (fluorotelomer sulfonate) concentration (UCMR5). v1 file: fts62_5_5_medcws_weighted,UCMR (script 03),tract
-fts62_5_maxcws_weighted,numeric,Population-weighted max 6:2 FTS concentration (UCMR5). v1 file: fts62_5_5_maxcws_weighted,UCMR (script 03),tract
-lithium_medcws_weighted,numeric,Population-weighted median lithium concentration,UCMR (script 03),tract
-lithium_maxcws_weighted,numeric,Population-weighted max lithium concentration,UCMR (script 03),tract
-haa5_medcws_weighted,numeric,Population-weighted median HAA5 (haloacetic acids group of 5) concentration,UCMR (script 03),tract
-haa5_maxcws_weighted,numeric,Population-weighted max HAA5 concentration,UCMR (script 03),tract
-haa6br_medcws_weighted,numeric,Population-weighted median HAA6Br (brominated haloacetic acids) concentration,UCMR (script 03),tract
-haa6br_maxcws_weighted,numeric,Population-weighted max HAA6Br concentration,UCMR (script 03),tract
-haa9_medcws_weighted,numeric,Population-weighted median HAA9 (haloacetic acids group of 9) concentration,UCMR (script 03),tract
-haa9_maxcws_weighted,numeric,Population-weighted max HAA9 concentration,UCMR (script 03),tract
-butanol1_medcws_weighted,numeric,Population-weighted median 1-butanol concentration,UCMR (script 03),tract
-butanol1_maxcws_weighted,numeric,Population-weighted max 1-butanol concentration,UCMR (script 03),tract
-germanium_medcws_weighted,numeric,Population-weighted median germanium concentration,UCMR (script 03),tract
-germanium_maxcws_weighted,numeric,Population-weighted max germanium concentration,UCMR (script 03),tract
-manganese_medcws_weighted,numeric,Population-weighted median manganese concentration,UCMR (script 03),tract
-manganese_maxcws_weighted,numeric,Population-weighted max manganese concentration,UCMR (script 03),tract
+dcpa_medcws_weighted,numeric,"Population-weighted median DCPA (pesticide) concentration across cws samples; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+dcpa_maxcws_weighted,numeric,"Population-weighted max DCPA concentration across cws samples; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+perchlorate_medcws_weighted,numeric,"Population-weighted median perchlorate concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+perchlorate_maxcws_weighted,numeric,"Population-weighted max perchlorate concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+dichloroethane11_medcws_weighted,numeric,"Population-weighted median 1-1-dichloroethane (VOC) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+dichloroethane11_maxcws_weighted,numeric,"Population-weighted max 1-1-dichloroethane concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+dioxane14_medcws_weighted,numeric,"Population-weighted median 1-4-dioxane (solvent) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+dioxane14_maxcws_weighted,numeric,"Population-weighted max 1-4-dioxane concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+hcfc22_medcws_weighted,numeric,"Population-weighted median HCFC-22 (refrigerant/VOC) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+hcfc22_maxcws_weighted,numeric,"Population-weighted max HCFC-22 concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+halon1011_medcws_weighted,numeric,"Population-weighted median Halon 1011 (fire suppressant/VOC) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+halon1011_maxcws_weighted,numeric,"Population-weighted max Halon 1011 concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfbs_3_medcws_weighted,numeric,"Population-weighted median PFBS (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfbs_3_maxcws_weighted,numeric,"Population-weighted max PFBS (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhpa_3_medcws_weighted,numeric,"Population-weighted median PFHpA (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhpa_3_maxcws_weighted,numeric,"Population-weighted max PFHpA (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxs_3_medcws_weighted,numeric,"Population-weighted median PFHxS (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxs_3_maxcws_weighted,numeric,"Population-weighted max PFHxS (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfna_3_medcws_weighted,numeric,"Population-weighted median PFNA (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfna_3_maxcws_weighted,numeric,"Population-weighted max PFNA (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfoa_3_medcws_weighted,numeric,"Population-weighted median PFOA (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfoa_3_maxcws_weighted,numeric,"Population-weighted max PFOA (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfos_3_medcws_weighted,numeric,"Population-weighted median PFOS (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfos_3_maxcws_weighted,numeric,"Population-weighted max PFOS (UCMR3) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfasany_3_sumcwsmed_weighted,numeric,"Population-weighted sum of all PFAS medians (UCMR3); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfasany_3_sumcwsmax_weighted,numeric,"Population-weighted sum of all PFAS maxes (UCMR3); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfospfoa_3_sumcwsmax_weighted,numeric,"Population-weighted sum of PFOS+PFOA max values (UCMR3); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfba_5_medcws_weighted,numeric,"Population-weighted median PFBA concentration (UCMR5). v1 file: pfba_5_5_medcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfba_5_maxcws_weighted,numeric,"Population-weighted max PFBA concentration (UCMR5). v1 file: pfba_5_5_maxcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfbs_5_medcws_weighted,numeric,"Population-weighted median PFBS (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfbs_5_maxcws_weighted,numeric,"Population-weighted max PFBS (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhpa_5_medcws_weighted,numeric,"Population-weighted median PFHpA (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhpa_5_maxcws_weighted,numeric,"Population-weighted max PFHpA (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxa_5_medcws_weighted,numeric,"Population-weighted median PFHxA concentration (UCMR5). v1 file: pfhxa_5_5_medcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxa_5_maxcws_weighted,numeric,"Population-weighted max PFHxA concentration (UCMR5). v1 file: pfhxa_5_5_maxcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxs_5_medcws_weighted,numeric,"Population-weighted median PFHxS (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxs_5_maxcws_weighted,numeric,"Population-weighted max PFHxS (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfna_5_medcws_weighted,numeric,"Population-weighted median PFNA (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfna_5_maxcws_weighted,numeric,"Population-weighted max PFNA (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfoa_5_medcws_weighted,numeric,"Population-weighted median PFOA (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfoa_5_maxcws_weighted,numeric,"Population-weighted max PFOA (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfos_5_medcws_weighted,numeric,"Population-weighted median PFOS (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfos_5_maxcws_weighted,numeric,"Population-weighted max PFOS (UCMR5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfpea_5_medcws_weighted,numeric,"Population-weighted median PFPeA concentration (UCMR5). v1 file: pfpea_5_5_medcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfpea_5_maxcws_weighted,numeric,"Population-weighted max PFPeA concentration (UCMR5). v1 file: pfpea_5_5_maxcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfasany_5t_sumcwsmed_weighted,numeric,"Population-weighted sum of all PFAS medians (UCMR5 total); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfasany_5t_sumcwsmax_weighted,numeric,"Population-weighted sum of all PFAS maxes (UCMR5 total); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfasany_5_sumcwsmed_weighted,numeric,"Population-weighted sum of all PFAS medians (UCMR5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfasany_5_sumcwsmax_weighted,numeric,"Population-weighted sum of all PFAS maxes (UCMR5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfospfoa_5_sumcwsmax_weighted,numeric,"Population-weighted sum of PFOS+PFOA max values (UCMR5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfoa_35_maxcws_weighted,numeric,"Population-weighted max PFOA (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfoa_35_medcws_weighted,numeric,"Population-weighted median PFOA (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfos_35_maxcws_weighted,numeric,"Population-weighted max PFOS (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfos_35_medcws_weighted,numeric,"Population-weighted median PFOS (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfna_35_maxcws_weighted,numeric,"Population-weighted max PFNA (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfna_35_medcws_weighted,numeric,"Population-weighted median PFNA (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxs_35_maxcws_weighted,numeric,"Population-weighted max PFHxS (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhxs_35_medcws_weighted,numeric,"Population-weighted median PFHxS (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfbs_35_maxcws_weighted,numeric,"Population-weighted max PFBS (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfbs_35_medcws_weighted,numeric,"Population-weighted median PFBS (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhpa_35_maxcws_weighted,numeric,"Population-weighted max PFHpA (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+pfhpa_35_medcws_weighted,numeric,"Population-weighted median PFHpA (harmonized UCMR 3+5); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+chlorate_medcws_weighted,numeric,"Population-weighted median chlorate (DBP) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+chlorate_maxcws_weighted,numeric,"Population-weighted max chlorate concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+chromium_medcws_weighted,numeric,"Population-weighted median total chromium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+chromium_maxcws_weighted,numeric,"Population-weighted max total chromium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+chromium6_medcws_weighted,numeric,"Population-weighted median hexavalent chromium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+chromium6_maxcws_weighted,numeric,"Population-weighted max hexavalent chromium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+cobalt_medcws_weighted,numeric,"Population-weighted median cobalt concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+cobalt_maxcws_weighted,numeric,"Population-weighted max cobalt concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+molybdenum_medcws_weighted,numeric,"Population-weighted median molybdenum concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+molybdenum_maxcws_weighted,numeric,"Population-weighted max molybdenum concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+strontium_medcws_weighted,numeric,"Population-weighted median strontium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+strontium_maxcws_weighted,numeric,"Population-weighted max strontium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+vanadium_medcws_weighted,numeric,"Population-weighted median vanadium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+vanadium_maxcws_weighted,numeric,"Population-weighted max vanadium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+fts62_5_medcws_weighted,numeric,"Population-weighted median 6:2 FTS (fluorotelomer sulfonate) concentration (UCMR5). v1 file: fts62_5_5_medcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+fts62_5_maxcws_weighted,numeric,"Population-weighted max 6:2 FTS concentration (UCMR5). v1 file: fts62_5_5_maxcws_weighted; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+lithium_medcws_weighted,numeric,"Population-weighted median lithium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+lithium_maxcws_weighted,numeric,"Population-weighted max lithium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+haa5_medcws_weighted,numeric,"Population-weighted median HAA5 (haloacetic acids group of 5) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+haa5_maxcws_weighted,numeric,"Population-weighted max HAA5 concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+haa6br_medcws_weighted,numeric,"Population-weighted median HAA6Br (brominated haloacetic acids) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+haa6br_maxcws_weighted,numeric,"Population-weighted max HAA6Br concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+haa9_medcws_weighted,numeric,"Population-weighted median HAA9 (haloacetic acids group of 9) concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+haa9_maxcws_weighted,numeric,"Population-weighted max HAA9 concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+butanol1_medcws_weighted,numeric,"Population-weighted median 1-butanol concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+butanol1_maxcws_weighted,numeric,"Population-weighted max 1-butanol concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+germanium_medcws_weighted,numeric,"Population-weighted median germanium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+germanium_maxcws_weighted,numeric,"Population-weighted max germanium concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+manganese_medcws_weighted,numeric,"Population-weighted median manganese concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
+manganese_maxcws_weighted,numeric,"Population-weighted max manganese concentration; averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_ucmr_measured_share)",UCMR (script 03),tract
 tract_total_pop,numeric,Total tract population from the 2010 Census (2000 Census in the _tr2000 build),Census / DuckDB (script 03),tract
 n_cws_ucmr,integer,Number of UCMR-participating public water systems serving this tract,Derived (script 03),tract
 ct_pop_cws,numeric,Estimated total tract population served by any UCMR cws (via areal interpolation),Derived (script 03),tract
-dcpa_detectcws,binary (0/1/NA),Any cws serving the tract had a DCPA detection,UCMR (script 03),tract
-perchlorate_detectcws,binary (0/1/NA),Any cws serving the tract had a perchlorate detection,UCMR (script 03),tract
-dichloroethane11_detectcws,binary (0/1/NA),Any cws serving the tract had a 1-1-dichloroethane detection,UCMR (script 03),tract
-dioxane14_detectcws,binary (0/1/NA),Any cws serving the tract had a 1-4-dioxane detection,UCMR (script 03),tract
-hcfc22_detectcws,binary (0/1/NA),Any cws serving the tract had an HCFC-22 detection,UCMR (script 03),tract
-halon1011_detectcws,binary (0/1/NA),Any cws serving the tract had a Halon 1011 detection,UCMR (script 03),tract
-pfbs_3_detectcws,binary (0/1/NA),Any cws had PFBS detection (UCMR3),UCMR (script 03),tract
-pfhpa_3_detectcws,binary (0/1/NA),Any cws had PFHpA detection (UCMR3),UCMR (script 03),tract
-pfhxs_3_detectcws,binary (0/1/NA),Any cws had PFHxS detection (UCMR3),UCMR (script 03),tract
-pfna_3_detectcws,binary (0/1/NA),Any cws had PFNA detection (UCMR3),UCMR (script 03),tract
-pfoa_3_detectcws,binary (0/1/NA),Any cws had PFOA detection (UCMR3),UCMR (script 03),tract
-pfos_3_detectcws,binary (0/1/NA),Any cws had PFOS detection (UCMR3),UCMR (script 03),tract
-chlorate_detectcws,binary (0/1/NA),Any cws had chlorate detection,UCMR (script 03),tract
-chromium_detectcws,binary (0/1/NA),Any cws had total chromium detection,UCMR (script 03),tract
-chromium6_detectcws,binary (0/1/NA),Any cws had hexavalent chromium detection,UCMR (script 03),tract
-cobalt_detectcws,binary (0/1/NA),Any cws had cobalt detection,UCMR (script 03),tract
-molybdenum_detectcws,binary (0/1/NA),Any cws had molybdenum detection,UCMR (script 03),tract
-strontium_detectcws,binary (0/1/NA),Any cws had strontium detection,UCMR (script 03),tract
-vanadium_detectcws,binary (0/1/NA),Any cws had vanadium detection,UCMR (script 03),tract
-pfasany_3_detectcws,binary (0/1/NA),Any cws had any PFAS detection (UCMR3),UCMR (script 03),tract
-fts62_5_detectcws,binary (0/1/NA),Any cws had 6:2 FTS detection (UCMR5). v1 file: fts62_5_5_detectcws,UCMR (script 03),tract
-pfba_5_detectcws,binary (0/1/NA),Any cws had PFBA detection (UCMR5). v1 file: pfba_5_5_detectcws,UCMR (script 03),tract
-pfbs_5_detectcws,binary (0/1/NA),Any cws had PFBS detection (UCMR5),UCMR (script 03),tract
-pfhpa_5_detectcws,binary (0/1/NA),Any cws had PFHpA detection (UCMR5),UCMR (script 03),tract
-pfhxa_5_detectcws,binary (0/1/NA),Any cws had PFHxA detection (UCMR5). v1 file: pfhxa_5_5_detectcws,UCMR (script 03),tract
-pfhxs_5_detectcws,binary (0/1/NA),Any cws had PFHxS detection (UCMR5),UCMR (script 03),tract
-pfna_5_detectcws,binary (0/1/NA),Any cws had PFNA detection (UCMR5),UCMR (script 03),tract
-pfoa_5_detectcws,binary (0/1/NA),Any cws had PFOA detection (UCMR5),UCMR (script 03),tract
-pfos_5_detectcws,binary (0/1/NA),Any cws had PFOS detection (UCMR5),UCMR (script 03),tract
-pfpea_5_detectcws,binary (0/1/NA),Any cws had PFPeA detection (UCMR5). v1 file: pfpea_5_5_detectcws,UCMR (script 03),tract
-lithium_detectcws,binary (0/1/NA),Any cws had lithium detection,UCMR (script 03),tract
-pfasany_5t_detectcws,binary (0/1/NA),Any cws had any PFAS detection (UCMR5 total),UCMR (script 03),tract
-pfasany_5_detectcws,binary (0/1/NA),Any cws had any PFAS detection (UCMR5),UCMR (script 03),tract
-pfoa_35_detectcws,binary (0/1/NA),Any cws had PFOA detection (harmonized UCMR 3+5),UCMR (script 03),tract
-pfos_35_detectcws,binary (0/1/NA),Any cws had PFOS detection (harmonized UCMR 3+5),UCMR (script 03),tract
-pfna_35_detectcws,binary (0/1/NA),Any cws had PFNA detection (harmonized UCMR 3+5),UCMR (script 03),tract
-pfhxs_35_detectcws,binary (0/1/NA),Any cws had PFHxS detection (harmonized UCMR 3+5),UCMR (script 03),tract
-pfbs_35_detectcws,binary (0/1/NA),Any cws had PFBS detection (harmonized UCMR 3+5),UCMR (script 03),tract
-pfhpa_35_detectcws,binary (0/1/NA),Any cws had PFHpA detection (harmonized UCMR 3+5),UCMR (script 03),tract
-haa5_detectcws,binary (0/1/NA),Any cws had HAA5 detection,UCMR (script 03),tract
-haa6br_detectcws,binary (0/1/NA),Any cws had HAA6Br detection,UCMR (script 03),tract
-haa9_detectcws,binary (0/1/NA),Any cws had HAA9 detection,UCMR (script 03),tract
-butanol1_detectcws,binary (0/1/NA),Any cws had 1-butanol detection,UCMR (script 03),tract
-germanium_detectcws,binary (0/1/NA),Any cws had germanium detection,UCMR (script 03),tract
-manganese_detectcws,binary (0/1/NA),Any cws had manganese detection,UCMR (script 03),tract
-cws_coverage_proportion,numeric (0-1),Proportion of tract total population served by UCMR cws (ct_pop_cws / tract_total_pop); tracts <0.5 excluded,Derived (script 03),tract
+dcpa_detectcws,binary (0/1/NA),"Any cws serving the tract had a DCPA detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+perchlorate_detectcws,binary (0/1/NA),"Any cws serving the tract had a perchlorate detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+dichloroethane11_detectcws,binary (0/1/NA),"Any cws serving the tract had a 1-1-dichloroethane detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+dioxane14_detectcws,binary (0/1/NA),"Any cws serving the tract had a 1-4-dioxane detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+hcfc22_detectcws,binary (0/1/NA),"Any cws serving the tract had an HCFC-22 detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+halon1011_detectcws,binary (0/1/NA),"Any cws serving the tract had a Halon 1011 detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfbs_3_detectcws,binary (0/1/NA),"Any cws had PFBS detection (UCMR3); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfhpa_3_detectcws,binary (0/1/NA),"Any cws had PFHpA detection (UCMR3); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfhxs_3_detectcws,binary (0/1/NA),"Any cws had PFHxS detection (UCMR3); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfna_3_detectcws,binary (0/1/NA),"Any cws had PFNA detection (UCMR3); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfoa_3_detectcws,binary (0/1/NA),"Any cws had PFOA detection (UCMR3); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfos_3_detectcws,binary (0/1/NA),"Any cws had PFOS detection (UCMR3); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+chlorate_detectcws,binary (0/1/NA),"Any cws had chlorate detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+chromium_detectcws,binary (0/1/NA),"Any cws had total chromium detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+chromium6_detectcws,binary (0/1/NA),"Any cws had hexavalent chromium detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+cobalt_detectcws,binary (0/1/NA),"Any cws had cobalt detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+molybdenum_detectcws,binary (0/1/NA),"Any cws had molybdenum detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+strontium_detectcws,binary (0/1/NA),"Any cws had strontium detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+vanadium_detectcws,binary (0/1/NA),"Any cws had vanadium detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfasany_3_detectcws,binary (0/1/NA),"Any cws had any PFAS detection (UCMR3); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+fts62_5_detectcws,binary (0/1/NA),"Any cws had 6:2 FTS detection (UCMR5). v1 file: fts62_5_5_detectcws; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfba_5_detectcws,binary (0/1/NA),"Any cws had PFBA detection (UCMR5). v1 file: pfba_5_5_detectcws; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfbs_5_detectcws,binary (0/1/NA),"Any cws had PFBS detection (UCMR5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfhpa_5_detectcws,binary (0/1/NA),"Any cws had PFHpA detection (UCMR5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfhxa_5_detectcws,binary (0/1/NA),"Any cws had PFHxA detection (UCMR5). v1 file: pfhxa_5_5_detectcws; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfhxs_5_detectcws,binary (0/1/NA),"Any cws had PFHxS detection (UCMR5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfna_5_detectcws,binary (0/1/NA),"Any cws had PFNA detection (UCMR5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfoa_5_detectcws,binary (0/1/NA),"Any cws had PFOA detection (UCMR5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfos_5_detectcws,binary (0/1/NA),"Any cws had PFOS detection (UCMR5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfpea_5_detectcws,binary (0/1/NA),"Any cws had PFPeA detection (UCMR5). v1 file: pfpea_5_5_detectcws; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+lithium_detectcws,binary (0/1/NA),"Any cws had lithium detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfasany_5t_detectcws,binary (0/1/NA),"Any cws had any PFAS detection (UCMR5 total); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfasany_5_detectcws,binary (0/1/NA),"Any cws had any PFAS detection (UCMR5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfoa_35_detectcws,binary (0/1/NA),"Any cws had PFOA detection (harmonized UCMR 3+5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfos_35_detectcws,binary (0/1/NA),"Any cws had PFOS detection (harmonized UCMR 3+5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfna_35_detectcws,binary (0/1/NA),"Any cws had PFNA detection (harmonized UCMR 3+5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfhxs_35_detectcws,binary (0/1/NA),"Any cws had PFHxS detection (harmonized UCMR 3+5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfbs_35_detectcws,binary (0/1/NA),"Any cws had PFBS detection (harmonized UCMR 3+5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+pfhpa_35_detectcws,binary (0/1/NA),"Any cws had PFHpA detection (harmonized UCMR 3+5); not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+haa5_detectcws,binary (0/1/NA),"Any cws had HAA5 detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+haa6br_detectcws,binary (0/1/NA),"Any cws had HAA6Br detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+haa9_detectcws,binary (0/1/NA),"Any cws had HAA9 detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+butanol1_detectcws,binary (0/1/NA),"Any cws had 1-butanol detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+germanium_detectcws,binary (0/1/NA),"Any cws had germanium detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+manganese_detectcws,binary (0/1/NA),"Any cws had manganese detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",UCMR (script 03),tract
+cws_coverage_proportion,numeric (0-1),"Proportion of tract total population served by UCMR cws (ct_pop_cws / tract_total_pop); counts cws in any UCMR round, whether or not they have a value for a given contaminant. Was the tract filter (>= 0.5) before December 2026; no longer used as a filter",Derived (script 03),tract
 prop_no_cws,numeric (0-1),Estimated proportion of tract population NOT served by any UCMR cws (1 - cws_coverage_proportion),Derived (script 03),tract
-name,character,Census tract name from ACS (e.g. 'Census Tract 201 Autauga County Alabama'),ACS 5-year 2010 via tidycensus,tract
-race_total_e,integer,Total population (ACS estimate; denominator for race shares),ACS 5-year 2010 (B03002_001),tract
-race_whitenh,numeric (0-1),Proportion non-Hispanic White,ACS 5-year 2010 (B03002_003),tract
-race_blacknh,numeric (0-1),Proportion non-Hispanic Black,ACS 5-year 2010 (B03002_004),tract
-race_asiannh,numeric (0-1),Proportion non-Hispanic Asian,ACS 5-year 2010 (B03002_006),tract
-race_hisp,numeric (0-1),Proportion Hispanic/Latino,ACS 5-year 2010 (B03002_012),tract
-race_multiplenh,numeric (0-1),Proportion non-Hispanic multiracial,ACS 5-year 2010 (B03002_009),tract
-race_othernh,numeric (0-1),Proportion non-Hispanic other (AIAN + NHPI + other),ACS 5-year 2010 (B03002_005+007+008),tract
-pov_allage,numeric (0-1),Poverty rate all ages (below poverty / total),ACS 5-year 2010 (B17001),tract
-medhhinc,numeric,Median household income (dollars),ACS 5-year 2010 (B19013_001),tract
-pct_hsplus,numeric (0-1),Proportion of population 25+ with high school degree or higher,ACS 5-year 2010 (B15002),tract
+n_ucmr_estimates,integer,Number of UCMR _weighted columns that are not missing after the coverage cutoff; tracts with 0 are dropped from the final file,Derived (script 03),tract
+name,character,Census tract name from ACS (e.g. 'Census Tract 201 Autauga County Alabama'),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) via tidycensus,tract
+race_total_e,integer,Total population (ACS estimate; denominator for race shares); in the _tr2000 build all ACS columns are missing for 29 tracts whose 2000 tract code has no 2005-2009 ACS match,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_001),tract
+race_whitenh,numeric (0-1),Proportion non-Hispanic White,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_003),tract
+race_blacknh,numeric (0-1),Proportion non-Hispanic Black,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_004),tract
+race_asiannh,numeric (0-1),Proportion non-Hispanic Asian,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_006),tract
+race_hisp,numeric (0-1),Proportion Hispanic/Latino,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_012),tract
+race_multiplenh,numeric (0-1),Proportion non-Hispanic multiracial,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_009),tract
+race_othernh,numeric (0-1),Proportion non-Hispanic other (AIAN + NHPI + other),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B03002_005+007+008),tract
+pov_allage,numeric (0-1),Poverty rate all ages (below poverty / total),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B17001),tract
+medhhinc,numeric,Median household income (2010 dollars; 2009 dollars in the _tr2000 build),ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B19013_001),tract
+pct_hsplus,numeric (0-1),Proportion of population 25+ with high school degree or higher,ACS 5-year 2010 (2005-2009 ACS in the _tr2000 build) (B15002),tract
 aland10,numeric,Land area in square meters (from TIGER/Line),Census TIGER 2010 via tigris,tract
 aland00,numeric,Land area in square meters (from TIGER/Line); replaces aland10 in the _tr2000 build,Census TIGER 2000,tract
-pop_density_sqkm,numeric,Population density per square kilometer (race_total_e / aland10 in km2),Derived from ACS + TIGER,tract
-tree_can,numeric,Mean tree canopy cover percentage (zonal mean of NLCD pixels within tract),MRLC NLCD Tree Canopy 2008,tract
+pop_density_sqkm,numeric,Population density per square kilometer (race_total_e / aland10 in km2; aland00 in the _tr2000 build),Derived from ACS + TIGER,tract
+tree_can,numeric,Mean tree canopy cover percentage (zonal mean of NLCD pixels within tract); zonal means on 2000 tracts in the _tr2000 build,MRLC NLCD Tree Canopy 2008,tract
 gisjoin,character,NHGIS-style tract identifier from NDVI source data,GEE / NHGIS,tract
-ndvi_max,numeric,Maximum growing-season NDVI value (water-masked),Landsat 5/7 via GEE 2008,tract
-ndvi_mean,numeric,Mean growing-season NDVI value (water-masked),Landsat 5/7 via GEE 2008,tract
-ndvi_median,numeric,Median growing-season NDVI value (water-masked),Landsat 5/7 via GEE 2008,tract
-nobs_mean,numeric,Mean number of valid Landsat observations per pixel within tract,Landsat 5/7 via GEE 2008,tract
-mean_pm25_value,numeric,Annual mean PM2.5 concentration (ug/m3) from EPA downscaler model,EPA RSIG Downscaler 2008,tract
-mean_pm25_sd,numeric,Annual mean standard error of PM2.5 downscaler estimate (ug/m3),EPA RSIG Downscaler 2008,tract
+ndvi_max,numeric,Maximum growing-season NDVI value (water-masked); computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+ndvi_mean,numeric,Mean growing-season NDVI value (water-masked); computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+ndvi_median,numeric,Median growing-season NDVI value (water-masked); computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+nobs_mean,numeric,Mean number of valid Landsat observations per pixel within tract; computed on 2000 tracts in the _tr2000 build,Landsat 5/7 via GEE 2008,tract
+mean_pm25_value,numeric,Annual mean PM2.5 concentration (ug/m3) from EPA downscaler model; _tr2000 build: moved from 2010 tracts with a population-weighted crosswalk (see pm25_w_coverage),EPA RSIG Downscaler 2008,tract
+mean_pm25_sd,numeric,Annual mean standard error of PM2.5 downscaler estimate (ug/m3); _tr2000 build: moved from 2010 tracts with a population-weighted crosswalk (see pm25_w_coverage),EPA RSIG Downscaler 2008,tract
 pm25_w_coverage,numeric (0-1),_tr2000 build only: share of the 2000 tract (by crosswalk weight) covered by 2010 tracts with a PM2.5 value,Derived (crosswalk_pm25_tract00.R),tract
-arsenic_fin_median_weighted,numeric,Population-weighted median arsenic concentration from EPA 6-year review (SYR 2-4),EPA Six-Year Review (code/epa_6yr_treview/),tract
-tthm_fin_median_weighted,numeric,Population-weighted median TTHM concentration from EPA 6-year review (SYR 2-4),EPA Six-Year Review (code/epa_6yr_treview/),tract
+arsenic_fin_median_weighted,numeric,"Population-weighted median arsenic concentration from EPA 6-year review (SYR 2-4); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_syr6_measured_share)",EPA Six-Year Review (code/epa_6yr_treview/),tract
+tthm_fin_median_weighted,numeric,"Population-weighted median TTHM concentration from EPA 6-year review (SYR 2-4); averaged over only the cws with a value, weighted by the people each serves in the tract; missing where those systems serve less than the coverage cutoff (50% in _cut50 files, 70% in _cut70) of tract_total_pop (share in tract_level_syr6_measured_share)",EPA Six-Year Review (code/epa_6yr_treview/),tract
 n_cws_syr,integer,Number of 6-year-review cws serving the tract,Derived (epa_6yr_treview scripts),tract
 ct_pop_cws_syr,numeric,Estimated tract population served by 6-year-review cws,Derived (epa_6yr_treview scripts),tract
-arsenic_detect_flag,binary (0/1/NA),Any 6-year-review cws had arsenic detection,EPA Six-Year Review,tract
-tthm_detect_flag,binary (0/1/NA),Any 6-year-review cws had TTHM detection,EPA Six-Year Review,tract
+arsenic_detect_flag,binary (0/1/NA),"Any 6-year-review cws had arsenic detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",EPA Six-Year Review,tract
+tthm_detect_flag,binary (0/1/NA),"Any 6-year-review cws had TTHM detection; not affected by the coverage cutoff, so it can be 0 or 1 where the estimate is missing (see README.md)",EPA Six-Year Review,tract
 co_geoid,character (5-digit FIPS),County FIPS code (derived from first 5 chars of tract_geoid),Derived (script 05),county
 county_name_clean,character,County name from smoking prevalence source data,Dwyer-Lindgren et al.,county
 statefp10,character (2-digit FIPS),State FIPS code from smoking prevalence source,Dwyer-Lindgren et al.,county
 statefp00,character (2-digit FIPS),State FIPS code; replaces statefp10 in the _tr2000 build,Dwyer-Lindgren et al.,county
-smoking_prev,numeric,Modeled total smoking prevalence (%) for the county in 2008,Dwyer-Lindgren et al. (PMC3987818),county
+smoking_prev,numeric,Modeled total smoking prevalence (%) for the county in 2008; _tr2000 build: same estimates re-keyed to 2000 county FIPS,Dwyer-Lindgren et al. (PMC3987818),county
 smoking_prev_lower,numeric,Lower bound of smoking prevalence confidence interval,Dwyer-Lindgren et al.,county
 smoking_prev_upper,numeric,Upper bound of smoking prevalence confidence interval,Dwyer-Lindgren et al.,county
 measure,character,"Label carried over from the tree canopy file (always ""tree_canopy"")",MRLC/NLCD tree canopy file,tract

@@ -2,7 +2,8 @@ library(tidyverse)
 library(duckdb)
 
 #' Vintage-specific inputs / outputs carry out_sfx ("_v2" for 2010, "_tr2000"
-#' for 2000) and the DB / table names follow the vintage
+#' for 2000) and the DB / table names follow the vintage. Tract files also carry
+#' the coverage cutoff (tract_sfx, e.g. "_v2_cut50")
 source(here::here('code', 'weight_contam_flow', '_config.R'))
 
 
@@ -16,7 +17,7 @@ wgt_tract <-
     here::here(
       'data',
       'results',
-      str_glue('weighted_tract_level_ucmr_contam_wide{out_sfx}.csv')
+      str_glue('weighted_tract_level_ucmr_contam_wide{tract_sfx}.csv')
     )
   )
 
@@ -376,7 +377,7 @@ ucmr_og_dat_long <-
 
 arrow::write_parquet(
   wgt_tract_long,
-  str_glue('data/results/weighted_tract_level_long{out_sfx}.parquet')
+  str_glue('data/results/weighted_tract_level_long{tract_sfx}.parquet')
 )
 
 arrow::write_parquet(

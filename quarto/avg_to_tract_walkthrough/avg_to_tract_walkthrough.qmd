@@ -1,0 +1,517 @@
+---
+title: "`average_to_tract()`, step by step"
+format:
+  html:
+    code-overflow: wrap
+    page-layout: full
+    toc: true
+    toc-depth: 3
+execute:
+  echo: false
+  warning: false
+  message: false
+params:
+  #' Saved copy of pws_tract_contam from 03_add_population_weights.R (.rds or .csv)
+  input: "data/pws_tract_contam.rds"
+  contam_cols: ["dcpa_medpws", "strontium_medpws", "pfoa_5_medpws"]
+  cutoff: 0.5
+  #' The first tract is the main example; the others show the edge cases
+  focus_tracts: ["01117030605", "01001020100", "01055010501"]
+---
+
+<style>
+.cell-output-display { overflow-x: auto; }
+.reactable { font-size: 0.85em; }
+</style>
+
+This walks through what `average_to_tract()` (`code/weight_contam_flow/_average_to_tract.R`)
+does to the real input, one statement at a time. Each statement runs on the full
+input, in the order the function runs them, and the tables show sample rows.
+The last section checks the steps against the real function.
+
+The function averages each contaminant up to the tract. It averages over only
+the systems **with a value**, weighting each system by the people it serves in the
+tract. It then keeps the estimate only if those people are at least `cutoff` of
+the tract's total population.
+
+```{r}
+#| label: setup
+#| echo: true
+#| code-fold: true
+#| code-summary: "Setup"
+library(dplyr)
+library(reactable)
+source(file.path(Sys.getenv("USERPROFILE", path.expand("~")), ".claude/skills/chain-walkthrough/R/walkthrough.R"))
+#' keep.source so each statement's original text can be shown below
+source(here::here("code", "weight_contam_flow", "_average_to_tract.R"), keep.source = TRUE)
+
+contam_cols <- unlist(params$contam_cols)
+cutoff <- params$cutoff
+focus <- unlist(params$focus_tracts)
+main <- focus[1]
+
+if (!file.exists(params$input)) {
+  stop(
+    "No input at ", params$input, ". After running 03_add_population_weights.R, save it with\n",
+    "  saveRDS(pws_tract_contam, 'quarto/avg_to_tract_walkthrough/data/pws_tract_contam.rds')"
+  )
+}
+pws_tract_contam <-
+  if (grepl("\\.csv$", params$input)) {
+    readr::read_csv(params$input, col_types = readr::cols(tract_geoid = "c", PWSID = "c"))
+  } else {
+    readRDS(params$input)
+  }
+```
+
+```{r}
+#| label: helpers
+#| echo: true
+#| code-fold: true
+#| code-summary: "Helpers: step through the function body, show tables"
+
+#' Run a function's body one statement at a time, with the arguments bound.
+#' Returns one element per statement, in run order, each with:
+#'   code  the statement's text, taken from the source file (not retyped)
+#'   expr  the parsed statement
+#'   env   a snapshot of every local variable right after the statement ran
+#' Names are the variable each statement assigns; a second assignment to the
+#' same variable (x[...] <- ...) gets "_update". The last statement is "return".
+step_through_fn <- function(fn, args) {
+  run_env <- new.env(parent = environment(fn))
+  for (nm in names(args)) assign(nm, args[[nm]], envir = run_env)
+  b <- body(fn)
+  stmts <- as.list(b)[-1]
+  srcs <- attr(b, "srcref")[-1]
+  out <- list()
+  for (k in seq_along(stmts)) {
+    st <- stmts[[k]]
+    value <- eval(st, run_env)
+    is_assign <- is.call(st) && identical(st[[1]], as.name("<-"))
+    name <- if (!is_assign) {
+      "return"
+    } else if (is.name(st[[2]])) {
+      as.character(st[[2]])
+    } else {
+      paste0(all.names(st[[2]])[2], "_update")
+    }
+    out[[name]] <- list(
+      code = paste(as.character(srcs[[k]]), collapse = "\n"),
+      expr = st,
+      env = mget(ls(run_env), envir = run_env),
+      value = value
+    )
+  }
+  out
+}
+
+#' The environment as it stood right after a step
+env_at <- function(step) list2env(steps[[step]]$env, parent = environment(average_to_tract))
+
+#' Evaluate the argument handed to sum_by_tract() in a step, before it is summed
+before_sum <- function(step) {
+  rhs <- steps[[step]]$expr[[3]]
+  eval(rhs[[2]], env_at(step))
+}
+
+show_code <- function(step) wt_sql(steps[[step]]$code, lang = "r")
+
+#' One row per tract x system: label a row-level matrix and keep the focus tracts
+system_rows <- function(m, tracts = focus) {
+  tibble::tibble(
+    tract_geoid = pws_tract_contam$tract_geoid,
+    PWSID = pws_tract_contam$PWSID,
+    bg_wgt_pop = pws_tract_contam$bg_wgt_pop,
+    tibble::as_tibble(as.data.frame(m))
+  ) |>
+    filter(tract_geoid %in% tracts) |>
+    arrange(match(tract_geoid, focus), PWSID)
+}
+
+#' One row per tract: label a tract-level matrix by its row names
+tract_rows <- function(m, tracts = focus) {
+  m <- as.matrix(m)
+  keep <- rownames(m) %in% tracts
+  tibble::tibble(tract_geoid = rownames(m)[keep], tibble::as_tibble(as.data.frame(m[keep, , drop = FALSE]))) |>
+    arrange(match(tract_geoid, focus))
+}
+
+#' A compact reactable. NA shows as a grey "NA"; TRUE / FALSE are coloured;
+#' numbers get 4 significant digits and thousands separators.
+rt <- function(df, digits = 4) {
+  fmt <- function(v) {
+    if (is.nan(v)) return("NaN")
+    if (is.na(v)) return("NA")
+    if (is.logical(v)) return(as.character(v))
+    if (is.numeric(v)) return(format(signif(v, digits), big.mark = ",", scientific = FALSE, drop0trailing = TRUE))
+    as.character(v)
+  }
+  sty <- function(v) {
+    if (is.na(v)) return(list(color = "#999", fontStyle = "italic"))
+    if (isTRUE(v)) return(list(color = "#1b7837", fontWeight = 600))
+    if (isFALSE(v)) return(list(color = "#b2182b", fontWeight = 600))
+    NULL
+  }
+  reactable(
+    df,
+    compact = TRUE, striped = TRUE, bordered = TRUE, sortable = FALSE,
+    pagination = nrow(df) > 25, defaultPageSize = 25,
+    defaultColDef = colDef(cell = fmt, style = sty, minWidth = 110,
+                           headerStyle = list(fontSize = "0.9em")),
+    columns = list(tract_geoid = colDef(minWidth = 120, style = list(fontWeight = 600)))
+  )
+}
+
+nfmt <- function(x) format(x, big.mark = ",")
+```
+
+```{r}
+#| label: steps
+#' The real call in 03 is average_to_tract(pws_tract_contam, contam_cols, coverage_cutoff)
+#' with every contaminant column. Each column is averaged on its own, so these
+#' three come out exactly the same as in the full call (checked at the end).
+args <- list(dat = pws_tract_contam, contam_cols = contam_cols, cutoff = cutoff)
+steps <- step_through_fn(average_to_tract, args)
+```
+
+```{r}
+#| results: asis
+wt_sql(
+  paste(as.character(attr(average_to_tract, "srcref")), collapse = "\n"),
+  lang = "r", fold = TRUE, summary = "Show the whole function"
+)
+```
+
+## The input
+
+`pws_tract_contam` has **one row per tract × water system**: **`r nfmt(nrow(pws_tract_contam))`**
+rows across **`r nfmt(dplyr::n_distinct(pws_tract_contam$tract_geoid))`** tracts. The
+walkthrough uses three contaminants from different UCMR rounds, so they have
+different coverage: `r paste0("\x60", contam_cols, "\x60", collapse = ", ")`. The cutoff is
+**`r cutoff`**.
+
+There are three focus tracts:
+
+- **`r focus[1]`** is the main example. It has three systems: one has a value for all three contaminants, one is missing DCPA, and one is missing both DCPA and strontium.
+- **`r focus[2]`** has one system, which covers about 70% of the tract.
+- **`r focus[3]`** has two systems, and neither has a DCPA value.
+
+`bg_wgt_pop` is the people a system serves *in this tract*. `tract_total_pop` is
+everyone in the tract, so it repeats on every row of a tract.
+
+```{r}
+pws_tract_contam |>
+  filter(tract_geoid %in% focus) |>
+  select(tract_geoid, PWSID, PWS_Name, bg_wgt_pop, tract_total_pop, all_of(contam_cols)) |>
+  arrange(match(tract_geoid, focus), PWSID) |>
+  rt()
+```
+
+## Step 1: `has_value`
+
+```{r}
+#| results: asis
+show_code("has_value")
+```
+
+The first statement pulls the contaminant columns out as a **matrix** (rows = the
+same tract × system rows, columns = contaminants) and records whether each cell
+has a value. The rest of the function works on matrices, so every contaminant is
+handled at once, column by column.
+
+**`r nfmt(nrow(steps$has_value$env$has_value))`** rows × **`r ncol(steps$has_value$env$has_value)`** columns. In
+the main tract, Calera and Montevallo have no DCPA, and Montevallo has no
+strontium:
+
+```{r}
+system_rows(steps$has_value$env$has_value) |> rt()
+```
+
+## Step 2: `values`, with NA set to 0
+
+```{r}
+#| results: asis
+show_code("values")
+show_code("values_update")
+```
+
+`values` is the same matrix with the numbers in it. The second line sets every
+missing cell to **0**, only so the sums in the next steps don't return NA. That
+0 has no effect on the average, because step 4 also leaves those rows' people out
+of the denominator.
+
+The NAs from the input are now 0:
+
+```{r}
+system_rows(steps$values_update$env$values) |> rt()
+```
+
+## Step 3: `sum_by_tract`
+
+```{r}
+#| results: asis
+show_code("sum_by_tract")
+```
+
+`sum_by_tract()` is a small helper. `rowsum(x, group)` adds up the rows of a
+matrix that share a group, column by column. It is the matrix version of
+`group_by(tract_geoid) |> summarise(across(everything(), sum))`. It returns **one
+row per tract**, with the tract ID as the **row names**, sorted. The rows of a
+tract don't need to be next to each other in the input.
+
+The next three steps each multiply something into the matrix **before** calling
+it. The multiplication runs first, then `rowsum` adds up the result.
+
+## Step 4: `value_people`, the numerator
+
+```{r}
+#| results: asis
+show_code("value_people")
+```
+
+`values * dat$bg_wgt_pop` multiplies each row by **its own** system's people. A
+vector whose length is the number of rows is applied down every column. That
+gives value × people for each system:
+
+```{r}
+system_rows(before_sum("value_people")) |> rt()
+```
+
+Then `sum_by_tract` adds those up per tract. **`r nfmt(nrow(steps$value_people$env$value_people))`**
+rows, one per tract. Each is Σ(value × people):
+
+```{r}
+tract_rows(steps$value_people$env$value_people) |> rt()
+```
+
+## Step 5: `people`, the denominator
+
+```{r}
+#| results: asis
+show_code("people")
+```
+
+`has_value * dat$bg_wgt_pop` turns TRUE / FALSE into 1 / 0. A system adds its
+people only for the contaminants it has a value for:
+
+```{r}
+system_rows(before_sum("people")) |> rt()
+```
+
+Summed per tract, this gives Σ(people on systems with a value). For each
+contaminant, it counts only the people whose system was measured for it. In the
+main tract, Montevallo's 166 people count for PFOA but not for strontium or DCPA:
+
+```{r}
+tract_rows(steps$people$env$people) |> rt()
+```
+
+## Step 6: `systems`
+
+```{r}
+#| results: asis
+show_code("systems")
+```
+
+`has_value * 1` is just TRUE / FALSE as 1 / 0, so the sum is **the number of
+systems with a value** in each tract. In the third tract, DCPA has **0** systems:
+
+```{r}
+tract_rows(steps$systems$env$systems) |> rt()
+```
+
+## Step 7: `tract_geoid` and `tract_total_pop`
+
+```{r}
+#| results: asis
+show_code("tract_geoid")
+show_code("tract_total_pop")
+```
+
+`tract_geoid` is the row names from step 5: one ID per tract, in the order
+`rowsum` sorted them. `tract_total_pop` has to be in that same order, but the input
+repeats it on every system row. `match()` finds the **first row** of each tract in
+the input, and `[ ]` takes the population from that row. This is a left join for
+one column. Taking the first row is safe because the total is the same on every
+row of a tract.
+
+The positions `match()` returns for the focus tracts, and the population at each:
+
+```{r}
+e7 <- steps$tract_total_pop$env
+pos <- match(e7$tract_geoid, pws_tract_contam$tract_geoid)
+tibble::tibble(
+  tract_geoid = e7$tract_geoid,
+  `row in input (match)` = pos,
+  tract_total_pop = e7$tract_total_pop
+) |>
+  filter(tract_geoid %in% focus) |>
+  arrange(match(tract_geoid, focus)) |>
+  rt()
+```
+
+## Step 8: `share`
+
+```{r}
+#| results: asis
+show_code("share")
+```
+
+`share` is the part of each tract's people who are on a system with a value, **per
+contaminant**: `people` from step 5 divided by the tract's total. Each row of the
+matrix is divided by its own tract's population. Share is below 1 when some of the
+tract isn't on any system in the data (private wells, say), or when some systems
+have no value:
+
+```{r}
+tract_rows(steps$share$env$share) |> rt()
+```
+
+## Step 9: `estimates`, the weighted average
+
+```{r}
+#| results: asis
+show_code("estimates")
+```
+
+Numerator over denominator: Σ(value × people) / Σ(people on systems with a value),
+rounded to 9 decimals. In a one-system tract this is just that system's value. In
+the main tract, Calera and Alabaster both have strontium, so their values are
+averaged by population, and Montevallo, which has no strontium value, has no
+effect. DCPA in the third tract is **0 / 0 = NaN**, which step 10 replaces:
+
+```{r}
+tract_rows(steps$estimates$env$estimates) |> rt()
+```
+
+```{r}
+#' What the old rule (before December 2026) would have given: every system's
+#' people in the denominator, so a missing value counted as 0.
+old_people <- rowsum(matrix(pws_tract_contam$bg_wgt_pop), pws_tract_contam$tract_geoid)[, 1]
+e9 <- steps$estimates$env
+old <- e9$value_people / old_people[rownames(e9$value_people)]
+cmp <- tibble::tibble(
+  contaminant = contam_cols,
+  `new rule` = e9$estimates[main, ],
+  `old rule (missing = 0)` = round(old[main, ], 9)
+)
+```
+
+For comparison, here is the main tract under the old rule, which kept every
+system's people in the denominator. The PFOA estimate is unchanged, because all
+three systems have a value. Strontium is pulled down by Montevallo's people, who
+count as 0. DCPA is roughly halved by Calera's and Montevallo's people (step 10
+drops it either way):
+
+```{r}
+rt(cmp)
+```
+
+## Step 10: apply the cutoff
+
+```{r}
+#| results: asis
+show_code("estimates_update")
+```
+
+An estimate becomes **NA** if no system in the tract has a value (`systems == 0`) or
+if the systems with a value cover less than **`r cutoff`** of the tract
+(`share < cutoff`). The comment above this line in the source says the
+comparison uses the **unrounded** share.
+
+`systems == 0` only matters when `cutoff` is 0. Otherwise `share` is already 0 and
+fails the cutoff. Without it, the 0 / 0 NaN would get through.
+
+Why each focus tract's estimate is kept or dropped:
+
+```{r}
+e10 <- steps$estimates_update$env
+why <- ifelse(
+  e10$systems == 0, "NA: no system has a value",
+  ifelse(e10$share < cutoff, paste0("NA: share ", round(e10$share, 3), " < ", cutoff), "kept")
+)
+dimnames(why) <- dimnames(e10$estimates)
+tract_rows(why) |> rt()
+```
+
+After:
+
+```{r}
+tract_rows(e10$estimates) |> rt()
+```
+
+In the main tract, **DCPA** is dropped: only Alabaster has a value, and its people
+are 32% of the tract. **Strontium** is kept at 64%, even though Montevallo has no
+value. The second tract is at 0.697, so it would be dropped at a 0.7 cutoff.
+
+## Step 11: the two output tables
+
+```{r}
+#| results: asis
+show_code("as_tract_table")
+show_code("return")
+```
+
+`as_tract_table()` turns a matrix back into a tibble with a `tract_geoid` column
+and the contaminant name plus a suffix as column names. The function returns a
+list of two tables, both with one row per tract.
+
+**`estimates`**: `{contaminant}_weighted`, after the cutoff. This is what 03
+writes out as the tract estimates. **`r nfmt(nrow(steps$return$value$estimates))`** rows:
+
+```{r}
+steps$return$value$estimates |> filter(tract_geoid %in% focus) |> arrange(match(tract_geoid, focus)) |> rt()
+```
+
+**`measured`**: `_share`, `_people` and `_systems` for each contaminant. It doesn't
+depend on the cutoff, so it's the same for every cutoff:
+
+```{r}
+steps$return$value$measured |> filter(tract_geoid %in% focus) |> arrange(match(tract_geoid, focus)) |> rt()
+```
+
+## Summary over every tract
+
+For each contaminant across all **`r nfmt(nrow(steps$return$value$estimates))`** tracts: how
+many estimates are kept, how many are dropped because no system has a value, and
+how many are dropped by the cutoff.
+
+```{r}
+e <- steps$estimates_update$env
+tibble::tibble(
+  contaminant = contam_cols,
+  tracts = nrow(e$estimates),
+  kept = colSums(!is.na(e$estimates)),
+  `NA: no system with a value` = colSums(e$systems == 0),
+  `NA: share < cutoff` = colSums(e$systems > 0 & e$share < cutoff),
+  `tracts with a system missing a value` = colSums(rowsum((!e$has_value) * 1, pws_tract_contam$tract_geoid) > 0)
+) |>
+  rt()
+```
+
+## Check against the function
+
+```{r}
+#| results: asis
+real <- do.call(average_to_tract, args)
+wt_pipe_check(list(list(value = steps$return$value$estimates)), real$estimates,
+              label = "`average_to_tract()` `estimates`")
+cat("\n\n")
+wt_pipe_check(list(list(value = steps$return$value$measured)), real$measured,
+              label = "`average_to_tract()` `measured`")
+cat("\n\n")
+
+#' 03 passes every contaminant column at once. The three here should come out the same.
+all_cols <- grep("_(medpws|maxpws|sumpwsmed|sumpwsmax)$", names(pws_tract_contam), value = TRUE)
+full <- average_to_tract(pws_tract_contam, all_cols, cutoff)
+same_full <- isTRUE(all.equal(
+  as.data.frame(full$estimates[c("tract_geoid", paste0(contam_cols, "_weighted"))]),
+  as.data.frame(real$estimates),
+  check.attributes = FALSE
+))
+cat(
+  if (same_full) "**Match.**" else "**Mismatch.**",
+  sprintf("Run with all %d contaminant columns, as in 03, these three columns come out %s.\n",
+          length(all_cols), if (same_full) "the same" else "different")
+)
+```

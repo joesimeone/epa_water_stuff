@@ -32,11 +32,12 @@ stop_if_not_ready <- function(path, needs) {
   }
 }
 
-#' v1 and v2 versions of a file
-v1_v2 <- function(v1) {
+#' v1 and v2 versions of a file. The v2 tract files depend on the coverage cutoff
+#' (tract_sfx, e.g. "_v2_cut50"): 50 by default, or set COVERAGE_CUTOFF = "70" first.
+v1_v2 <- function(v1, v2_sfx = "_v2") {
   list(
     v1 = here::here(v1),
-    v2 = here::here(str_replace(v1, "(\\.[a-z]+)$", "_v2\\1"))
+    v2 = here::here(str_replace(v1, "(\\.[a-z]+)$", paste0(v2_sfx, "\\1")))
   )
 }
 
@@ -103,25 +104,30 @@ dbDisconnect(con_v2, shutdown = TRUE)
 # 2. Weighted results (03) ----
 ## =======================================================================
 #' Coverage and served population can only go up (#8), except where #7's
-#' duplicate rows had inflated them. Contaminant values move only in tracts
-#' served by an affected system.
+#' duplicate rows had inflated them. Contaminant values also change because v2
+#' averages over only the systems with a value (documentation/v2_changes.md).
+#' A tract is kept in v1 if its coverage is >= 50%, and in v2 if at least one
+#' UCMR estimate passes the cutoff.
 
 cli::cli_h1('2. Weighted results (03)')
 
-tract_files <- v1_v2('data/results/weighted_tract_level_ucmr_contam_wide.csv')
+tract_files <- v1_v2('data/results/weighted_tract_level_ucmr_contam_wide.csv', tract_sfx)
 pws_files <- v1_v2('data/results/weighted_pws_level_ucmr_contam_wide.csv')
 stop_if_not_ready(tract_files$v2, "03_add_population_weights.R")
 
 tract <- map(tract_files, read_csv, col_types = cols(tract_geoid = col_character()))
 pws <- map(pws_files, read_csv, show_col_types = FALSE)
 
+tract$v1$kept <- coalesce(tract$v1$pws_coverage_proportion >= .5, FALSE)
+tract$v2$kept <- tract$v2$n_ucmr_estimates > 0
+
 imap(tract, \(dat, v) {
   dat |>
     summarise(
       version = v,
       n_tracts = n(),
-      n_covered_50 = sum(pws_coverage_proportion >= .5, na.rm = TRUE),
-      pop_covered_50 = sum(tract_total_pop[pws_coverage_proportion >= .5], na.rm = TRUE),
+      n_kept = sum(kept),
+      pop_kept = sum(tract_total_pop[kept], na.rm = TRUE),
       served_pop = sum(ct_pop_pws, na.rm = TRUE)
     )
 }) |>
@@ -134,13 +140,13 @@ cli::cli_alert(
 
 tract_cmp <-
   full_join(
-    tract$v1 |> select(tract_geoid, cov_v1 = pws_coverage_proportion, pop_v1 = ct_pop_pws),
-    tract$v2 |> select(tract_geoid, cov_v2 = pws_coverage_proportion, pop_v2 = ct_pop_pws),
+    tract$v1 |> select(tract_geoid, cov_v1 = pws_coverage_proportion, pop_v1 = ct_pop_pws, kept_v1 = kept),
+    tract$v2 |> select(tract_geoid, cov_v2 = pws_coverage_proportion, pop_v2 = ct_pop_pws, kept_v2 = kept),
     by = join_by(tract_geoid)
   ) |>
   mutate(
-    in_50_v1 = coalesce(cov_v1 >= .5, FALSE),
-    in_50_v2 = coalesce(cov_v2 >= .5, FALSE),
+    kept_v1 = coalesce(kept_v1, FALSE),
+    kept_v2 = coalesce(kept_v2, FALSE),
     cov_change = coalesce(cov_v2, 0) - coalesce(cov_v1, 0)
   )
 
@@ -151,8 +157,8 @@ tract_cmp |>
     coverage_changed = sum(abs(cov_change) > 1e-9),
     coverage_up_10pts = sum(cov_change > .1),
     coverage_down = sum(cov_change < -1e-9),
-    enter_dataset = sum(!in_50_v1 & in_50_v2),
-    leave_dataset = sum(in_50_v1 & !in_50_v2)
+    enter_dataset = sum(!kept_v1 & kept_v2),
+    leave_dataset = sum(kept_v1 & !kept_v2)
   ) |>
   print(width = Inf)
 
@@ -160,7 +166,7 @@ tract_cmp |>
 analytes <- c('pfoa_3_medpws_weighted', 'pfos_3_medpws_weighted', 'chromium6_medpws_weighted', 'dioxane14_medpws_weighted')
 imap(tract, \(dat, v) {
   dat |>
-    filter(pws_coverage_proportion >= .5) |>
+    filter(kept) |>
     summarise(across(all_of(analytes), \(x) weighted.mean(x, ct_pop_pws, na.rm = TRUE))) |>
     mutate(version = v, .before = 1)
 }) |>
@@ -174,7 +180,7 @@ imap(tract, \(dat, v) {
 
 cli::cli_h1('3. Arsenic & TTHM')
 
-syr_files <- v1_v2(file.path(covariate_dir, 'epa_6yr_review', 'weighted_tract_level_syr6_contam_wide.csv'))
+syr_files <- v1_v2(file.path(covariate_dir, 'epa_6yr_review', 'weighted_tract_level_syr6_contam_wide.csv'), tract_sfx)
 stop_if_not_ready(syr_files$v2, "code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R")
 
 syr <- map(syr_files, read_csv, col_types = cols(tract_geoid = col_character()))
@@ -227,20 +233,24 @@ cli::cli_alert_success('Every v1 county unchanged in v2')
 
 cli::cli_h1('5. Combined file (05)')
 
-fin_files <- v1_v2('data/results/ucmr_tract_exposure_covariates.csv')
+fin_files <- v1_v2('data/results/ucmr_tract_exposure_covariates.csv', tract_sfx)
 stop_if_not_ready(fin_files$v2, "05_combine_covars.R")
 
 fin <- map(fin_files, read_csv, col_types = cols(tract_geoid = col_character(), co_geoid = col_character()))
 
 stopifnot(!anyDuplicated(fin$v2$tract_geoid))
-stopifnot(all(fin$v2$cws_coverage_proportion >= .5))
+stopifnot(all(fin$v2$n_ucmr_estimates > 0))
 
 cli::cli_alert('Tracts | v1: {nrow(fin$v1)} | v2: {nrow(fin$v2)}')
 cli::cli_alert('Columns only in v1: {toString(setdiff(names(fin$v1), names(fin$v2)))}')
 cli::cli_alert('Columns only in v2: {toString(setdiff(names(fin$v2), names(fin$v1)))}')
 
-#' Apart from the UCMR 5 names (fts62_5_5 -> fts62_5 etc.), same columns in the same order
-stopifnot(identical(str_replace(names(fin$v1), '_5_5', '_5'), names(fin$v2)))
+#' Apart from the UCMR 5 names (fts62_5_5 -> fts62_5 etc.) and the new
+#' n_ucmr_estimates, same columns in the same order
+stopifnot(identical(
+  str_replace(names(fin$v1), '_5_5', '_5'),
+  setdiff(names(fin$v2), 'n_ucmr_estimates')
+))
 
 #' Weld County tracts now have a smoking value
 fin$v2 |>

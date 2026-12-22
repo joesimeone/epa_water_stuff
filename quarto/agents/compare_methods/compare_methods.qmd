@@ -1,0 +1,600 @@
+---
+title: "Old vs new tract estimates, at 50% and 70% cutoffs"
+date: 2026-12-17
+format:
+    html:
+        mainfont: 'inter'
+        toc: true
+        embed-resources: true
+        code-fold: true
+execute:
+    warning: false
+    message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(reactable)
+
+#' Made by code/weight_contam_flow/checks/check_cutoffs_50_vs_70.R (run that first)
+comparison <- read_rds(
+  here::here('data', 'results', 'compare_methods', 'cutoff_comparison.rds')
+)
+results <- comparison$results
+dropped <- comparison$dropped
+cutoffs <- comparison$cutoffs
+
+contam_group <- function(x) {
+  case_when(
+    str_detect(x, '^(dcpa|perchlorate)') ~ 'UCMR 1',
+    str_detect(x, '^(haa|butanol|germanium|manganese)') ~ 'UCMR 4',
+    str_detect(x, '_35_') ~ 'UCMR 3 + 5',
+    str_detect(x, '_5t?_|^(fts62|pfba|pfhxa|pfpea|lithium)') ~ 'UCMR 5',
+    str_detect(x, '^arsenic') ~ 'Arsenic',
+    str_detect(x, '^tthm') ~ 'TTHM',
+    TRUE ~ 'UCMR 3'
+  )
+}
+group_order <- c(
+  'UCMR 1',
+  'UCMR 3',
+  'UCMR 4',
+  'UCMR 5',
+  'UCMR 3 + 5',
+  'Arsenic',
+  'TTHM'
+)
+
+#' One contaminant per group for the short tables; the full table is at the end
+examples <- c(
+  'dcpa_medpws',
+  'pfoa_3_medpws',
+  'haa5_medpws',
+  'pfoa_5_medpws',
+  'pfoa_35_medpws',
+  'arsenic_fin_median',
+  'tthm_fin_median'
+)
+
+to_quartile <- \(v, cuts) findInterval(v, cuts, left.open = TRUE)
+quartile_cuts <- \(v) quantile(v, c(.25, .5, .75), na.rm = TRUE)
+
+#' Every tract in the current final dataset, one contaminant, one cutoff
+one_contam <- function(build, contam, cutoff) {
+  r <- results[[build]]
+  f <- r$tracts$in_old_final
+  tibble(
+    tract_geoid = r$tracts$tract_geoid[f],
+    people = r$tracts$tract_total_pop[f],
+    coverage = r$tracts$pws_coverage_proportion[f],
+    old = r$old[f, contam],
+    recalculated = r$new[f, contam],
+    share = r$measured_share[f, contam]
+  ) |>
+    filter(!is.na(old)) |>
+    mutate(
+      kept = share >= cutoff,
+      new = if_else(kept, recalculated, NA),
+      ratio = if_else(old > 0, recalculated / old, 1)
+    )
+}
+
+summarise_contam <- function(build, contam, cutoff) {
+  d <- one_contam(build, contam, cutoff)
+  k <- filter(d, kept)
+  old_cuts <- quartile_cuts(d$old)
+  new_cuts <- quartile_cuts(d$new)
+  tibble(
+    build,
+    contam,
+    cutoff,
+    group = contam_group(contam),
+    have_now = nrow(d),
+    lost = sum(!d$kept),
+    lost_low_coverage = sum(!d$kept & d$coverage < cutoff),
+    pct_lost = lost / have_now,
+    pct_changed = mean(k$ratio > 1.0001),
+    pct_over_10 = mean(k$ratio > 1.1),
+    max_ratio = max(k$ratio),
+    rank_cor = cor(k$old, k$new, method = 'spearman'),
+    moved_fixed = mean(
+      to_quartile(k$old, old_cuts) != to_quartile(k$new, old_cuts)
+    ),
+    moved_own = mean(
+      to_quartile(k$old, old_cuts) != to_quartile(k$new, new_cuts)
+    ),
+    moved_two = mean(
+      abs(to_quartile(k$old, old_cuts) - to_quartile(k$new, new_cuts)) > 1
+    ),
+    mean_shift = mean(k$new) / mean(d$old) - 1,
+    lost_understated = median(d$ratio[!d$kept])
+  )
+}
+
+all_contams <- colnames(results$`2010`$old)
+
+stats <- expand_grid(
+  build = names(results),
+  contam = all_contams,
+  cutoff = unname(cutoffs)
+) |>
+  pmap(summarise_contam) |>
+  list_rbind() |>
+  mutate(
+    group = factor(group, group_order),
+    cutoff_label = scales::percent(cutoff)
+  )
+
+pct <- \(x, digits = 1) scales::percent(x, accuracy = 10^-digits)
+num <- scales::comma
+span <- \(x, f = pct) {
+  if (f(min(x)) == f(max(x))) f(min(x)) else paste(f(min(x)), 'to', f(max(x)))
+}
+
+s <- function(b, cut, groups = group_order) {
+  filter(stats, build == b, cutoff == cut, group %in% groups)
+}
+early <- c('UCMR 1', 'UCMR 3', 'UCMR 4')
+late <- c('UCMR 5', 'UCMR 3 + 5')
+drop_n <- \(b, x, col) dropped[[col]][dropped$build == b & dropped$cutoff == x]
+
+in_final <- filter(results$`2010`$tracts, in_old_final)
+low_coverage_70 <- sum(in_final$pws_coverage_proportion < .7)
+
+#' PFOA (UCMR 3) tracts lost at 70% but not 50%: share with no unmeasured system
+fine_before <- with(results$`2010`, {
+  share <- measured_share[, 'pfoa_3_medpws']
+  only_70 <- tracts$in_old_final & share >= .5 & share < .7
+  mean(systems_missing[only_70, 'pfoa_3_medpws'] == 0)
+})
+
+#' Tracts that move quartile (new cut points, 50%) without their own value changing
+moved_unchanged <- map_dbl(set_names(examples), \(cn) {
+  d <- one_contam('2010', cn, .5)
+  moved <- d$kept &
+    to_quartile(d$old, quartile_cuts(d$old)) !=
+      to_quartile(d$new, quartile_cuts(d$new))
+  mean(d$ratio[which(moved)] < 1.0001)
+})
+
+ink <- '#191919'
+ink2 <- '#666666'
+theme_set(
+  theme_minimal(base_size = 13) +
+    theme(
+      text = element_text(colour = ink),
+      axis.text = element_text(colour = ink2),
+      panel.grid.minor = element_blank(),
+      panel.grid.major.y = element_blank(),
+      panel.grid.major.x = element_line(colour = '#e7e7e7', linewidth = .3),
+      legend.position = 'top',
+      legend.justification = 'left',
+      plot.title.position = 'plot',
+      strip.text = element_text(hjust = 0, face = 'bold')
+    )
+)
+```
+
+## Short answer
+
+**The new average changes few estimates. The cutoff matters more, because it decides how many tracts you lose.**
+
+- **Values barely move in most tracts.** At 50%, `r span(s('2010', .5, early)$pct_over_10)` of the kept
+  UCMR 1, 3 and 4 estimates rise by more than 10%. For UCMR 5 and UCMR 3 + 5 it's about 1%. Old and new
+  rank tracts almost identically (Spearman correlation at least
+  `r sprintf('%.2f', floor(min(s('2010', .5)$rank_cor) * 100) / 100)` for every contaminant).
+- **A few tracts change a lot.** The largest increase is about 2 times at the 50% cutoff and 1.4 times at 70%.
+- **50% costs very few tracts.** `r drop_n('2010', '50%', 'all_ucmr_missing')` of
+  `r num(drop_n('2010', '50%', 'tracts_now'))` tracts lose every UCMR estimate and drop out of the 2010 dataset. More tracts stay in but lose some contaminants:
+  `r span(s('2010', .5, early)$pct_lost)` of estimates for UCMR 1, 3 and 4, and under 1% for UCMR 5 and UCMR 3 + 5.
+- **70% costs many.** `r num(drop_n('2010', '70%', 'all_ucmr_missing'))` tracts drop out
+  (`r pct(drop_n('2010', '70%', 'all_ucmr_missing') / drop_n('2010', '70%', 'tracts_now'), 0)`), home to
+  `r round(drop_n('2010', '70%', 'people_lost') / 1e6, 1)` million people. Most of them
+  (`r num(low_coverage_70)`) have under 70% of their people on any UCMR system, so no fix to the average
+  would keep them.
+
+**Suggestion:** use 50% for the main dataset and 70% as a sensitivity check. The error itself is fixed by
+the new average at either cutoff. Going to 70% only removes tracts where a smaller share of people was measured.
+
+The 2000 build shows the same pattern. Unless a table says otherwise, results below are for 2010.
+
+## What's being compared
+
+| | Average | Estimate kept if | Tract kept if |
+|---|---|---|---|
+| **Old** | Over everyone on a UCMR system. Systems with no value count as 0 | Any system has a value | At least 50% of its people are on any UCMR system |
+| **New** | Over people on systems with a value | Those people are at least 50% (or 70%) of the tract | At least one weighted UCMR estimate is left |
+
+"Now" means the current final dataset. Nothing in the pipeline or its output files has been changed.
+
+## How many tracts drop out
+
+Tracts in the current final dataset where every weighted UCMR estimate becomes missing:
+
+```{r}
+dropped |>
+  transmute(
+    Build = build,
+    Cutoff = cutoff,
+    `Tracts now` = num(tracts_now),
+    `All UCMR missing (dropped)` = num(all_ucmr_missing),
+    `% dropped` = pct(all_ucmr_missing / tracts_now, 2),
+    `Tracts after` = num(tracts_after),
+    `People in dropped tracts` = num(people_lost)
+  ) |>
+  knitr::kable(align = 'llrrrrr')
+```
+
+**The old coverage filter can go.** At both cutoffs and in both builds, every tract it removes also has no
+estimate under the new rule, for every contaminant.
+
+## How many estimates are lost
+
+A tract can stay in the dataset but lose some contaminants. The orange part is tracts that fail because too
+few people are on *any* UCMR system. The blue part has enough people on UCMR systems, but too few on systems
+with a value for that contaminant.
+
+```{r}
+#| label: fig-lost
+#| fig-cap: "Share of current 2010 estimates that become missing, one contaminant per group"
+#| fig-width: 9
+#| fig-height: 5.4
+lost_long <- s('2010', .5) |>
+  bind_rows(s('2010', .7)) |>
+  filter(contam %in% examples) |>
+  transmute(
+    group,
+    cutoff_label = paste(cutoff_label, 'cutoff'),
+    pct_lost,
+    low = lost_low_coverage / have_now,
+    missing = pct_lost - low
+  ) |>
+  pivot_longer(c(low, missing), names_to = 'why', values_to = 'p') |>
+  mutate(
+    why = factor(
+      why,
+      c('missing', 'low'),
+      c(
+        'Too few people on systems with a value',
+        'Too few people on any UCMR system'
+      )
+    ),
+    label = paste0(
+      group,
+      ' (',
+      case_match(
+        as.character(group),
+        'UCMR 1' ~ 'DCPA',
+        c('UCMR 3', 'UCMR 5', 'UCMR 3 + 5') ~ 'PFOA',
+        'UCMR 4' ~ 'HAA5',
+        .default = 'median'
+      ),
+      ')'
+    ),
+    label = fct_rev(fct_reorder(label, as.integer(group)))
+  )
+
+ggplot(lost_long, aes(p, label)) +
+  geom_col(aes(fill = why), width = .55, colour = 'white', linewidth = .6) +
+  geom_text(
+    data = distinct(lost_long, label, cutoff_label, pct_lost),
+    aes(pct_lost, label, label = pct(pct_lost)),
+    hjust = -.15,
+    size = 3.8,
+    colour = ink
+  ) +
+  facet_wrap(~cutoff_label) +
+  scale_fill_manual(
+    values = c('#257de0', '#f47230'),
+    guide = guide_legend(reverse = TRUE)
+  ) +
+  scale_x_continuous(
+    labels = scales::percent,
+    breaks = c(0, .05, .1, .15),
+    limits = c(0, .2),
+    expand = c(0, 0)
+  ) +
+  labs(x = 'Estimates lost', y = NULL, fill = NULL)
+```
+
+The estimates dropped at 50% were the worst ones. For PFOA in UCMR 3, the average over measured systems in
+those tracts is typically
+`r sprintf('%.1f', s('2010', .5) |> filter(contam == 'pfoa_3_medpws') |> pull(lost_understated))` times the
+old estimate. By contrast, `r pct(fine_before, 0)` of the tracts lost only at 70% have
+a value for every system, so their old estimate was already right.
+
+## How much the remaining estimates change
+
+The new estimate is never lower than the old one, and the cutoff limits how much higher it can be: at most
+2 times at 50%, and about 1.4 times at 70%.
+
+```{r}
+stats |>
+  filter(build == '2010', contam %in% examples) |>
+  arrange(group, cutoff) |>
+  transmute(
+    Group = group,
+    Contaminant = contam,
+    Cutoff = cutoff_label,
+    `Any change` = pct(pct_changed),
+    `Up more than 10%` = pct(pct_over_10),
+    `Largest increase` = sprintf('%.2fx', max_ratio),
+    `Change in mean` = pct(mean_shift),
+    `Rank correlation` = sprintf('%.3f', rank_cor)
+  ) |>
+  knitr::kable(align = 'lllrrrrr')
+```
+
+"Any change" ignores changes under 0.01%. "Change in mean" compares the whole old dataset with the whole new one, so it
+includes the effect of dropping tracts.
+
+## Would tracts change exposure quartile?
+
+This matters if the analysis uses quartiles. There are two ways to count it:
+
+- **Same cut points:** quartiles from the old data applied to both. Only a changed estimate moves a tract.
+- **New cut points:** quartiles recalculated from the new data, as an analysis would do. A tract can also
+  move because the cut point moved, even if its own value didn't change.
+
+```{r}
+stats |>
+  filter(build == '2010', contam %in% examples) |>
+  arrange(group, cutoff) |>
+  transmute(
+    Group = group,
+    Contaminant = contam,
+    Cutoff = cutoff_label,
+    `Moved, same cut points` = pct(moved_fixed),
+    `Moved, new cut points` = pct(moved_own),
+    `Moved 2+ quartiles, new cut points` = pct(moved_two, 2)
+  ) |>
+  knitr::kable(align = 'lllrrr')
+```
+
+Most of the movement comes from the cut points, not from tracts' own values. At 50%,
+`r pct(moved_unchanged[['pfoa_3_medpws']], 0)` of the tracts that move for PFOA in UCMR 3 have the same
+estimate as before. Nearly all moves are to the next quartile.
+
+## Do relationships with covariates change?
+
+A rough stand-in for a health model: the Spearman correlation of each contaminant with eight tract
+covariates, calculated with the old and the new data.
+
+```{r}
+covariates <- c(
+  'Poverty' = 'pov_allage',
+  'Median income' = 'medhhinc',
+  'High school or more' = 'pct_hsplus',
+  '% White' = 'race_whitenh',
+  '% Black' = 'race_blacknh',
+  '% Hispanic' = 'race_hisp',
+  'Population density' = 'pop_density_sqkm',
+  'PM2.5' = 'mean_pm25_value'
+)
+covars <- results$`2010`$covars
+
+covar_cor <- map(all_contams, \(cn) {
+  d <- one_contam('2010', cn, .5) |>
+    mutate(new70 = if_else(share >= .7, recalculated, NA))
+  x <- covars[match(d$tract_geoid, covars$tract_geoid), covariates]
+  r <- \(v) {
+    as.vector(cor(v, x, method = 'spearman', use = 'pairwise.complete.obs'))
+  }
+  tibble(
+    contam = cn,
+    covariate = names(covariates),
+    old = r(d$old),
+    new50 = r(d$new),
+    new70 = r(d$new70)
+  )
+}) |>
+  list_rbind() |>
+  pivot_longer(c(new50, new70), names_to = 'cutoff', values_to = 'new') |>
+  mutate(
+    cutoff = if_else(cutoff == 'new50', '50%', '70%'),
+    change = abs(new - old),
+    flips = sign(new) != sign(old) & pmax(abs(new), abs(old)) > .05
+  )
+
+covar_cor |>
+  summarise(
+    `Pairs compared` = num(n()),
+    `Typical (median) change` = sprintf('%.3f', median(change)),
+    `95% of changes are under` = sprintf('%.3f', quantile(change, .95)),
+    `Largest change` = sprintf('%.3f', max(change)),
+    `Sign flips (correlation over 0.05)` = sum(flips),
+    .by = cutoff
+  ) |>
+  rename(Cutoff = cutoff) |>
+  knitr::kable(align = 'lrrrrr')
+```
+
+The five largest changes:
+
+```{r}
+covar_cor |>
+  slice_max(change, n = 5) |>
+  transmute(
+    Contaminant = contam,
+    Covariate = covariate,
+    Cutoff = cutoff,
+    Old = sprintf('%.3f', old),
+    New = sprintf('%.3f', new)
+  ) |>
+  knitr::kable(align = 'lllrr')
+```
+
+Correlations with population density shift the most. That comes mainly from which tracts are dropped, not from
+the new average. For DCPA, the correlation falls from 0.091 to 0.007 just by removing the tracts that fail the
+50% cutoff, before any value changes. Those tracts are less dense and had old estimates that were too low, so
+part of the old link between density and exposure came from the error.
+
+This only looks at one covariate at a time. It can't say what would happen to an adjusted health estimate.
+
+## Which tracts are lost?
+
+Medians for tracts by PFOA in UCMR 3. The tracts lost are less dense and have a larger White share than
+the tracts kept, so the loss isn't random.
+
+```{r}
+d <- one_contam('2010', 'pfoa_3_medpws', .5)
+d |>
+  mutate(
+    Tracts = case_when(
+      share >= .7 ~ '3. Kept at both',
+      share >= .5 ~ '2. Lost only at 70%',
+      TRUE ~ '1. Lost at both'
+    )
+  ) |>
+  bind_cols(select(
+    covars[match(d$tract_geoid, covars$tract_geoid), ],
+    all_of(covariates)
+  )) |>
+  summarise(
+    N = num(n()),
+    `People per sq km` = num(
+      median(`Population density`, na.rm = TRUE),
+      accuracy = 1
+    ),
+    `% White` = pct(median(`% White`, na.rm = TRUE), 0),
+    `% Hispanic` = pct(median(`% Hispanic`, na.rm = TRUE), 0),
+    Poverty = pct(median(Poverty, na.rm = TRUE), 0),
+    `Median income` = scales::dollar(
+      median(`Median income`, na.rm = TRUE),
+      accuracy = 1
+    ),
+    .by = Tracts
+  ) |>
+  arrange(Tracts) |>
+  mutate(Tracts = str_remove(Tracts, '^\\d\\. ')) |>
+  knitr::kable(align = 'lrrrrrr')
+```
+
+The ten states losing the largest share of PFOA (UCMR 3) estimates at 50%, among states with at least 100 tracts:
+
+```{r}
+state_names <- tidycensus::fips_codes |> distinct(state_code, state_name)
+
+d |>
+  mutate(state_code = str_sub(tract_geoid, 1, 2)) |>
+  summarise(
+    n = n(),
+    l50 = sum(share < .5),
+    l70 = sum(share < .7),
+    .by = state_code
+  ) |>
+  filter(n >= 100) |>
+  slice_max(l50 / n, n = 10) |>
+  left_join(state_names, by = 'state_code') |>
+  transmute(
+    State = state_name,
+    `Tracts now` = num(n),
+    `Lost at 50%` = num(l50),
+    `% lost at 50%` = pct(l50 / n),
+    `Lost at 70%` = num(l70),
+    `% lost at 70%` = pct(l70 / n)
+  ) |>
+  knitr::kable(align = 'lrrrrr')
+```
+
+## Detect flags with no estimate
+
+The plan leaves the tract detect flags alone, so some tracts will have a flag but no estimate. Number of
+2010 tracts still in the dataset where that happens:
+
+```{r}
+flag_gap <- function(contam, cutoff) {
+  r <- results$`2010`
+  flag <- r$flags[[str_replace(contam, 'medpws', 'detectpws')]][match(
+    r$tracts$tract_geoid,
+    r$flags$tract_geoid
+  )]
+  still_in <- r$tracts$in_old_final &
+    r$tracts[[paste0('n_contam_', cutoff)]] > 0
+  sum(still_in & !is.na(flag) & r$measured_share[, contam] < cutoffs[[cutoff]])
+}
+tibble(Contaminant = str_subset(examples, 'medpws')) |>
+  mutate(
+    `50% cutoff` = map_chr(Contaminant, \(x) num(flag_gap(x, '50%'))),
+    `70% cutoff` = map_chr(Contaminant, \(x) num(flag_gap(x, '70%')))
+  ) |>
+  knitr::kable(align = 'lrr')
+```
+
+## Every contaminant, both builds
+
+```{r}
+stats |>
+  arrange(desc(build), group, contam, cutoff) |>
+  select(
+    build,
+    group,
+    contam,
+    cutoff_label,
+    have_now,
+    lost,
+    pct_lost,
+    pct_changed,
+    pct_over_10,
+    rank_cor,
+    moved_own,
+    mean_shift
+  ) |>
+  reactable(
+    filterable = TRUE,
+    compact = TRUE,
+    striped = TRUE,
+    defaultPageSize = 15,
+    defaultColDef = colDef(minWidth = 85),
+    columns = list(
+      build = colDef('Build'),
+      group = colDef('Group'),
+      contam = colDef('Contaminant', minWidth = 190),
+      cutoff_label = colDef('Cutoff'),
+      have_now = colDef('Estimates now', format = colFormat(separators = TRUE)),
+      lost = colDef('Lost', format = colFormat(separators = TRUE)),
+      pct_lost = colDef(
+        '% lost',
+        format = colFormat(percent = TRUE, digits = 1)
+      ),
+      pct_changed = colDef(
+        'Any change',
+        format = colFormat(percent = TRUE, digits = 1)
+      ),
+      pct_over_10 = colDef(
+        'Up > 10%',
+        format = colFormat(percent = TRUE, digits = 1)
+      ),
+      rank_cor = colDef('Rank correlation', format = colFormat(digits = 3)),
+      moved_own = colDef(
+        'Moved quartile',
+        format = colFormat(percent = TRUE, digits = 1)
+      ),
+      mean_shift = colDef(
+        'Change in mean',
+        format = colFormat(percent = TRUE, digits = 1)
+      )
+    )
+  )
+```
+
+"Moved quartile" uses new cut points.
+
+## How this was checked
+
+`code/weight_contam_flow/checks/check_cutoffs_50_vs_70.R` does the calculations and stops if any test fails.
+All of these pass for both builds:
+
+- The recalculated old estimates match the pipeline's files for every contaminant.
+- The old filter gives exactly the tracts in the current final dataset.
+- Every tract the old filter drops has no estimate under the new rule, at 50% and at 70%.
+- Everything kept at 70% is also kept at 50%.
+- New estimates fall between the lowest and highest system values in the tract.
+- Where every system has a value, old and new are equal. No missing estimate becomes non-missing.
+
+For 2010, the number of estimates kept at 50% also matches the table in
+`documentation/agents/missing_as_zero_fix_plan.md`. The "value changes" column there is slightly lower than the count
+here of kept tracts with any unmeasured system (for example 4,104 against 4,286 for PFOA in UCMR 3). Some of
+those tracts change by a trivial amount, so the count depends on how small a change you include.
