@@ -1,0 +1,342 @@
+---
+title: "Weighting issue reprex"
+format:
+    html:
+        echo: true
+        mainfont: 'inter'
+        page-layout: full
+        embed-resources: true
+execute:
+    warning: false
+    message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(duckdb)
+library(reactable)
+
+vint <- "10" # 2010 v2
+
+con <- dbConnect(
+  duckdb(),
+  here::here('data', 'tract_water_system_db_v2.duckdb'),
+  read_only = TRUE
+)
+
+ucmr <- haven::read_sas(
+  "C:/Users/js5466/Drexel University/De Roos,Anneclaire - UCMR_CodedData-PWS_ForMDAC/ucmrcombined_pwscoded.sas7bdat"
+)
+
+v2 <- read_csv(
+  here::here('data', 'results', 'ucmr_tract_exposure_covariates_v2.csv'),
+  col_types = cols(tract_geoid = col_character()),
+  guess_max = Inf
+)
+
+bg_all <- dbGetQuery(
+  con,
+  str_glue(
+    "SELECT DISTINCT
+     substr(GEOID, 1, 11) AS tract_geoid,
+     GEOID, PWSID, value, overlap_area,
+     block{vint}_group_5070_area AS bg_area
+   FROM weighting.us_bg{vint}_group_pws_v3"
+  )
+) |>
+  as_tibble()
+
+dbDisconnect(con, shutdown = TRUE)
+
+#' One row per tract x water system, with the people each system serves
+by_tract <- bg_all |>
+  filter(PWSID %in% ucmr$PWSID) |> # UCMR systems only, as in 03
+  summarise(
+    share = sum(overlap_area) / first(bg_area),
+    pop = first(value),
+    .by = c(tract_geoid, GEOID, PWSID)
+  ) |>
+  mutate(share = share / pmax(sum(share), 1), .by = GEOID) |> # overlaps can't pass 100%
+  summarise(people = sum(pop * share), .by = c(tract_geoid, PWSID)) |>
+  filter(people > 0)
+
+#' One contaminant per UCMR round
+rounds <- c(
+  "UCMR 1" = "dcpa_medpws",
+  "UCMR 3" = "pfoa_3_medpws",
+  "UCMR 4" = "haa5_medpws",
+  "UCMR 5" = "pfoa_5_medpws",
+  "UCMR 3 + 5" = "pfoa_35_medpws"
+)
+
+#' Rounded for display only
+show_table <- function(dat, page_size = 10) {
+  share_cols <- intersect(
+    c(
+      "weight",
+      "share_with_data",
+      "share_of_tract_with_data",
+      "cws_coverage_proportion"
+    ),
+    names(dat)
+  )
+  count_cols <- intersect(
+    c(
+      "problem_tracts",
+      "lowered_over_10pct",
+      "lowered_over_half",
+      "set_to_missing"
+    ),
+    names(dat)
+  )
+  people_cols <- c("people", "people_with_data")
+  dat |>
+    mutate(
+      across(any_of(people_cols), \(x) round(x, 1)),
+      across(
+        where(is.double) & !any_of(c(people_cols, share_cols, count_cols)),
+        \(x) signif(x, 3)
+      )
+    ) |>
+    reactable(
+      filterable = TRUE,
+      striped = TRUE,
+      highlight = TRUE,
+      compact = TRUE,
+      defaultPageSize = page_size,
+      showPageSizeOptions = TRUE,
+      defaultColDef = colDef(na = "NA", minWidth = 130),
+      columns = c(
+        set_names(
+          map(share_cols, \(x) {
+            colDef(format = colFormat(percent = TRUE, digits = 1))
+          }),
+          share_cols
+        ),
+        set_names(
+          map(count_cols, \(x) colDef(format = colFormat(separators = TRUE))),
+          count_cols
+        )
+      )
+    )
+}
+```
+
+Code review surfaced another error in my weight strategy. When we initially intersect tracts and water systems, we use two datasets that contain every US tract and every public water system with available boundaries. These data are joined with a SAS dataset that combines contaminants from several UCMR rounds. Any water system that appears in at least 1 UCMR round is then kept. Because systems are not sampled consistently across time, situations arise where a set of tract-water system pairs that report one measure mix missing and non-missing values for a given contaminant.
+
+When values are summarised to the tract level, systems with missing values contribute their population to the denominator (population weight) but nothing to the numerator (contaminant value). This treats those missing values as 0s instead of excluding them from the estimate. We can **fix this by pulling the population with no contaminant measurement out of the weight and averaging.**
+
+Sorry! 
+
+
+# Small example
+
+**Fix:** divide by only the population on systems with a value for that contaminant, instead of everyone on a UCMR system. The weights of the measured systems then add up to 1. Below, `pfoa_3_estimate_w_bug` is the current method and `pfoa_3_fixed_estimate` is the corrected one.
+
+```{r}
+#| label: small-data
+#| echo: true
+#| code-fold: show 
+by_tract_exp <- by_tract |>
+  filter(tract_geoid %in% c('06037403405', '06073013412', '21005950202')) |>
+  left_join(select(ucmr, PWSID, pfoa_3_medpws), by = "PWSID") |>
+  mutate(
+    weight = people / sum(people),
+    value_x_weight = pfoa_3_medpws * weight,
+    .by = tract_geoid
+  ) |>
+  arrange(tract_geoid, desc(people))
+```
+
+::: {.panel-tabset}
+
+## Before summarise
+
+```{r}
+#| label: small-before
+#| echo: false
+show_table(by_tract_exp, page_size = 20)
+```
+
+Take California (06) tract **03405** (top 5 rows). In the intersection step, it intersects with `r sum(by_tract_exp$tract_geoid == "06037403405")` water systems. 3 of those water systems were sampled during UCMR round 3 (non-missing `pfoa_3_medpws` | CA1910142, CA1910234 and CA1910022); 2 were not sampled during UCMR round 3 (CA1910041 & CA1910163). 64.8% of this tract's population intersected with CA1910041, 28.6% with CA1910142, and so on. Reweighting by these values (measure * weight) yields `value_x_weight`, a measure of the contaminant value reassigned to the tract population that intersected with its corresponding water system.
+
+The next step in this process takes these values and sums them to the tract level. As it's currently coded, this is messed up (see After summarise tab).
+
+
+## After summarise
+
+```{r}
+#| label: small-after
+small_after <- by_tract_exp |>
+  summarise(
+    pfoa_3_estimate_w_bug = sum(value_x_weight, na.rm = TRUE),
+    pfoa_3_fixed_estimate = weighted.mean(pfoa_3_medpws, people, na.rm = TRUE),
+    share_with_data = sum(weight[!is.na(pfoa_3_medpws)]),
+    .by = tract_geoid
+  )
+```
+
+```{r}
+#| label: small-after-table
+#| echo: false
+show_table(small_after)
+```
+
+As it's currently coded, we estimate that the people in tract 06037403405 were exposed to .000427 worth of pfoa_3. This is because the `na.rm` takes away the missing numerator values without removing the corresponding people from the denominator. When we use `weighted.mean` to derive `pfoa_3_fixed_estimate`, both values are dealt with at once, meaning that the estimates are re-scaled by only the populations where pfoa was actually measured (35.1% in this case).  
+
+:::
+
+# Full example
+
+**Fix:** For each contaminant value, calculate the weighted average using only the people where a contaminant value was measured. Once we've adjusted each contaminant value, apply a flag to include values only where they were **actually measured in at least X% of a tract's total population.**
+
+```{r}
+#| label: full-data
+#| include: false
+before_summarise <- function(contam) {
+  by_tract |>
+    semi_join(v2, by = "tract_geoid") |> # tracts in the final file
+    left_join(select(ucmr, PWSID, value = all_of(contam)), by = "PWSID") |>
+    mutate(
+      contaminant = contam,
+      missing = if_else(is.na(value), 1, 0),
+      weight = people / sum(people),
+      .by = tract_geoid
+    ) |>
+    #' Only tracts where some systems have a value and some don't
+    filter(any(missing == 1) & any(missing == 0), .by = tract_geoid) |>
+    arrange(tract_geoid, desc(people))
+}
+```
+
+
+
+::: {.panel-tabset}
+
+## Before summarise
+
+```{r}
+#| label: full-before
+full_before <- map(rounds, before_summarise) |>
+  list_rbind(names_to = "round")
+```
+
+`full_before` represents the problem tracts that wind up in our current final dataset with their accompanying water system intersections and contaminants. Because the pattern of missingness and resulting error reflect UCMR rounds rather than individual contaminant values, I'll just show 1 contaminant value per UCMR round. 
+
+
+```{r}
+#| label: full-before-table
+#| echo: false
+full_before |>
+  select(round, contaminant, tract_geoid, PWSID, people, weight, value) |>
+  show_table()
+```
+
+Clicking through reveals how the errors propagate across different tracts.
+
+## After summarise
+
+`full_after` applies the fix to each of the problem tracts and reports before and after values. 
+
+```{r}
+#| label: full-after
+full_after <- full_before |>
+  summarise(
+    n_systems = n(),
+    n_missing = sum(missing),
+    people_with_data = sum(people[missing == 0]),
+    share_with_data = people_with_data / sum(people),
+    written_by_03 = sum(value * people, na.rm = TRUE) / sum(people),
+    fixed = weighted.mean(value, people, na.rm = TRUE),
+    .by = c(round, contaminant, tract_geoid)
+  ) |>
+  arrange(share_with_data)
+```
+
+In the table below, we're seeing tracts with very, very tiny intersections with actually observed / recorded UCMR values. Importantly, these pairings and tracts still got through our final population filters in the finished data product because of intersections with water systems that were sampled in another UCMR round.  
+
+```{r}
+#| label: full-after-table
+#| echo: false
+show_table(full_after)
+```
+
+## Final results
+
+```{r}
+#| label: final-data
+#| include: false
+#' 05 renames pws to cws, so pfoa_3_medpws is pfoa_3_medcws_weighted in the final file
+in_final_file <- v2 |>
+  select(
+    tract_geoid,
+    tract_total_pop,
+    cws_coverage_proportion,
+    all_of(set_names(
+      paste0(str_replace(rounds, "pws", "cws"), "_weighted"),
+      rounds
+    ))
+  ) |>
+  pivot_longer(
+    all_of(unname(rounds)),
+    names_to = "contaminant",
+    values_to = "in_final_file"
+  )
+
+final_by_tract <- full_after |>
+  left_join(in_final_file, by = c("tract_geoid", "contaminant")) |>
+  mutate(
+    share_of_tract_with_data = people_with_data / tract_total_pop,
+    fixed_50pct_rule = if_else(share_of_tract_with_data >= .5, fixed, NA_real_)
+  ) |>
+  select(
+    round,
+    contaminant,
+    tract_geoid,
+    cws_coverage_proportion,
+    share_with_data,
+    share_of_tract_with_data,
+    in_final_file,
+    fixed,
+    fixed_50pct_rule
+  )
+
+#' The reprex has to reproduce the numbers in the final file
+stopifnot(all(
+  abs(final_by_tract$in_final_file - full_after$written_by_03) < 1e-8
+))
+```
+
+```{r}
+#| label: final-by-round
+#| echo: false
+final_by_tract |>
+  summarise(
+    problem_tracts = n(),
+    lowered_over_10pct = sum(share_with_data < .9),
+    lowered_over_half = sum(share_with_data < .5),
+    set_to_missing = sum(is.na(fixed_50pct_rule)),
+    .by = c(round, contaminant)
+  ) |>
+  arrange(match(round, names(rounds))) |>
+  show_table()
+```
+
+In our finished dataset, `r nrow(v2)` tracts have contaminant values. Of these, this bug affects: 
+
+- `problem_tracts`: number of tracts in each UCMR round that required adjustment
+- `lowered_over_10pct`: tracts where an estimate was lowered by more than 10 percent
+- `lowered_over_half`: tracts where an estimate was lowered by more than 50 percent
+- `set_to_missing`: TBD, but with a 50% rule, the number of tracts that would get a missing value instead of an estimate. 
+
+Note that the estimates didn't actually change much for many tracts with lots of intersecting population. Mostly for my own defense. 
+
+```{r}
+#| label: final-by-tract
+#| echo: false
+show_table(final_by_tract)
+```
+
+:::
