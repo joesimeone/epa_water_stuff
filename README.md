@@ -1,5 +1,7 @@
 # Tract-Level UCMR Contaminant Exposure Dataset(s) with Covariates
 
+🤖 Assisted by [Claude Code](https://claude.com/claude-code)
+
 ## Overview
 
 These datasets provide census tract-level estimates of drinking water contaminant
@@ -11,21 +13,21 @@ water system (PWS) service area boundaries and 2010 census block groups (2000 bl
 
 We applied the following filters:
 
-1. For each individual contaminant, at least half (> 70%) of the tract population was served by a water system sampled for a given contaminant. If this criteria was not met, the contaminant value was coerced to NA.
-1. If all sampled contaminants were coerced to NA, the tract was removed from the dataset.
-1. Additionally, we removed on special land use tracts, water tracts, and population tracts for both th 2000 and 2010 vintages.
+1. For each individual contaminant, at least 50% (or 70%, in the `_cut70` files) of the tract population was served by a water system sampled for that contaminant. If this criterion was not met, the contaminant value was set to NA.
+1. If all sampled contaminants were set to NA, the tract was removed from the dataset.
+1. Additionally, we removed special land use tracts and water tracts for both the 2000 and 2010 vintages.
 
-After filters, our finished datasets look like this: 
+After filters, the number of tracts in each finished dataset:
 
-| Build | Weighted tract file | Final, 50% cutoff | Final, 70% cutoff | Before December 2026 |
-   |---|---|---|---|---|
-   | 2010 v2 | 67,278 | 53,841 | 49,057 | 53,862 |
-   | 2000 | 60,200 | 48,096 | 43,934 | 48,126 |
+| Build | Tracts before filters | Finished, 50% cutoff | Finished, 70% cutoff | Old method (before December 2026) |
+|---|---|---|---|---|
+| 2010 v2 | 67,278 | 53,841 | 49,057 | 53,862 |
+| 2000 | 60,200 | 48,096 | 43,934 | 48,126 |
 
 
 
 The final analysis-ready dataset is produced by `code/weight_contam_flow/05_combine_covars.R`. Additional SAS datasets
-are written with `code/weight_contam_flow/save_sas_files_v2.sas` & `code/weight_contam_flow/save_sas_files_tr2000.sas`. Re-deriving estimates with these pipelines relies on renv, re-downloading source data and setting defaults in `code/_config.R` depending on whether you 
+are written with `code/weight_contam_flow/save_sas_files_v2.sas` & `code/weight_contam_flow/save_sas_files_tr2000.sas`. Re-deriving estimates with these pipelines relies on renv, re-downloading source data and setting defaults in `code/weight_contam_flow/_config.R` depending on whether you 
 want 2000 or 2010 tracts.
 
 ## Versions and census years
