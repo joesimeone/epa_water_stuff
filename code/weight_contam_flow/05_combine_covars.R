@@ -19,8 +19,9 @@
 #'
 #' Census vintage:
 #'    Reads _config.R. Inputs are covariate_files (under covariate_dir) and the
-#'    results file with out_sfx; the output gets out_sfx too ("_v2" for 2010,
-#'    "_tr2000" for 2000), so no run touches the delivered 2010 (v1) file.
+#'    results file with tract_sfx; the output gets tract_sfx too ("_v2_cut50" for
+#'    2010 at the 50% cutoff, "_tr2000_cut70" for 2000 at 70%), so no run touches
+#'    the delivered 2010 (v1) file. Run once per cutoff (COVERAGE_CUTOFF).
 #'    Column names follow each source (e.g. aland10 / aland00, statefp10 /
 #'    statefp00).
 #'
@@ -43,7 +44,7 @@ contam_tract_level <-
     here::here(
       'data',
       'results',
-      str_glue('weighted_tract_level_ucmr_contam_wide{out_sfx}.csv')
+      str_glue('weighted_tract_level_ucmr_contam_wide{tract_sfx}.csv')
     ),
     col_types = cols(tract_geoid = col_character())
   )
@@ -90,10 +91,11 @@ covar_ds <-
 ## =======================================================================
 # 2. Apply coverage flags / misc. filters to water system data ----
 ## =======================================================================
-#' For our data, we apply a 50% population coverage threshold for the
-#' tract level data. This corresponds to:
-#'    Does the population served by a water system serve at least 50% of
-#'    a tract's total population?
+#' 03 already applied the coverage cutoff to each estimate:
+#'    Do the systems with a value for this contaminant serve at least 50% (or
+#'    70%) of the tract's total population?
+#' Here we drop tracts where every weighted UCMR estimate is missing. Arsenic and
+#' TTHM don't count: a tract with only those is dropped.
 #' ===========================================================================
 
 #' Tract types from the tract code (characters 6-11 of the GEOID).
@@ -123,13 +125,14 @@ classify_tract <- function(tract_geoid) {
 
 # 2.1 Apply filters ------------------------------------------------------
 
-#' 2010 v1: 67,102 tracts to 53,282 (roughly 80% of initial coverage); v2
-#' keeps more (issue #8 raised coverage in some tracts).
-#' 2000: 59,859 tracts to 47,738.
+#' Replaces the old pws_coverage_proportion >= .5 filter. Every tract that one
+#' dropped is dropped here too (checks/check_cutoffs_50_vs_70.R).
+#' 2010: 67,278 tracts to 53,990 at 50% and 49,191 at 70%.
+#' 2000: 60,200 tracts to 48,096 at 50% and 43,934 at 70%.
 
 contam_tract_fin <-
   contam_tract_level |>
-  filter(pws_coverage_proportion >= .5)
+  filter(n_ucmr_estimates > 0)
 
 
 # 2.2 Sidequest - compare filtered data to original dat for coverage -----
@@ -157,7 +160,7 @@ st_fin_cov <-
   arrange(st_fips)
 
 #' In each state, what proportion of tracts do we keep in
-#' the dataset post 50% threshold filter?
+#' the dataset after the cutoff?
 st_fin_cov |>
   left_join(st_tract_totals, by = join_by(st_fips)) |>
   mutate(pct_included = n_post_filter / n_og) |>
@@ -322,7 +325,7 @@ ucmr_exposure_fin <-
 
 # 5 export ---------------------------------------------------------------
 out_file <-
-  here::here('data', 'results', str_glue('ucmr_tract_exposure_covariates{out_sfx}.csv'))
+  here::here('data', 'results', str_glue('ucmr_tract_exposure_covariates{tract_sfx}.csv'))
 
 cli::cli_alert_info(
   "Writing {nrow(ucmr_exposure_fin)} tracts x {ncol(ucmr_exposure_fin)} columns to {out_file}"

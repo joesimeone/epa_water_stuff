@@ -5,9 +5,9 @@
 #'   overlap area.
 #'
 #'   Once that's done, we create 2 sets of population weights:
-#'     1. tract level contaminant exposure, reweighted by our estimate
-#'        of a given proportion of a tract served by a water system /
-#'        the number of total people in the tract served by any water system
+#'     1. tract level contaminant exposure: the average over the systems with a
+#'        value for that contaminant, weighted by our estimate of the people
+#'        each one serves in the tract (see _average_to_tract.R)
 #'     2. Water system level contaminant exposure reweighted by our estimate
 #'        of the people within a tract served by a water system / the total
 #'        number of people the water system serves. Here, all weights wind
@@ -15,9 +15,12 @@
 #'        exposure estimate of a water system
 #'
 #'    Output:
-#'     1. Tract level syr contaminant exposure where at least 10% of the tract's
-#'        total population is served by a water system.
-#'     2. Water system level syr contaminant exposure, where at least 10% of the
+#'     1. Tract level syr contaminant exposure. An estimate is missing if systems
+#'        with a value serve less than coverage_cutoff of the tract's people.
+#'        One file per cutoff (tract_sfx in _config.R).
+#'     2. How much of each tract was measured for arsenic and TTHM (share of
+#'        people, people, systems). The same for every cutoff.
+#'     3. Water system level syr contaminant exposure, where at least 10% of the
 #'        intersecting tracts' total population is served by a water system.
 #'
 #'     SYR:
@@ -26,10 +29,11 @@
 #'      2. If data was only available during one round, use that value
 #'
 #'   Census vintage comes from code/weight_contam_flow/_config.R (same weighting
-#'   as 03_add_population_weights.R, including its duplicate-PWSID fix, #7):
-#'     2010 -> data/covariates/epa_6yr_review/weighted_tract_level_syr6_contam_wide_v2.csv
-#'             (v2; the delivered v1 file without _v2 is never overwritten)
-#'     2000 -> data/covariates_tr2000/epa_6yr_review/weighted_tract_level_syr6_contam_wide_tr2000.csv
+#'   as 03_add_population_weights.R, including its duplicate-PWSID fix, #7). The
+#'   files go to epa_6yr_review/ in covariate_dir:
+#'     2010 -> weighted_tract_level_syr6_contam_wide_v2_cut50.csv (or _cut70)
+#'             tract_level_syr6_measured_share_v2.csv
+#'     2000 -> the same names with _tr2000 in place of _v2
 #'   The PWS-level arsenic / TTHM medians are the same for both vintages.
 #' =======================================================================
 
@@ -39,6 +43,7 @@ library(tidyverse)
 library(duckdb)
 
 source(here::here('code', 'weight_contam_flow', '_config.R'))
+source(here::here('code', 'weight_contam_flow', '_average_to_tract.R'))
 
 #' Vintage-specific table / column names (see _config.R)
 us_tract_pws_tbl <- str_glue('weighting.us_tract{vint}_pws_v3')
@@ -238,10 +243,8 @@ pws_populations <-
 ## =======================================================================
 # Tract-Level Weighting -----
 ## =======================================================================
-#' Weight contaminants by each PWS's share of the tract population,
-#' then aggregate to tract.
-#'
-#'
+#' Average each contaminant over the systems with a value, weighted by the
+#' people each one serves in the tract, then apply the coverage cutoff (as in 03).
 chemical_rt_names <- c(
   'arsenic_fin_median',
   'tthm_fin_median'
@@ -249,29 +252,9 @@ chemical_rt_names <- c(
 
 pws_tract_contam <-
   pws_populations |>
-  left_join(syr_fin_file, by = join_by(PWSID == pwsid)) |>
-  mutate(
-    wgt_flag = if_else(n_pws > 1, 1, 0),
-    population_weight = bg_wgt_pop / ct_pop_pws
-  ) |>
-  group_by(tract_geoid, wgt_flag) |>
-  mutate(
-    pop_weight_sum = sum(population_weight, na.rm = TRUE),
-    population_weight = if_else(
-      pop_weight_sum > 1,
-      population_weight / pop_weight_sum,
-      population_weight
-    )
-  ) |>
-  ungroup()
+  left_join(syr_fin_file, by = join_by(PWSID == pwsid))
 
-pws_tract_contam <-
-  pws_tract_contam |>
-  mutate(across(
-    starts_with(chemical_rt_names),
-    .fns = ~ .x * population_weight,
-    .names = "{.col}_weighted"
-  ))
+tract_averages <- average_to_tract(pws_tract_contam, chemical_rt_names, coverage_cutoff)
 
 ## =======================================================================
 # Finish up tract exposure data
@@ -297,16 +280,7 @@ tictoc::toc()
 
 
 contam_tract_level <-
-  pws_tract_contam |>
-  group_by(tract_geoid) |>
-  summarise(
-    across(
-      ends_with("_weighted"),
-      ~ if_else(all(is.na(.x)), NA_real_, round(sum(.x, na.rm = TRUE), 9)),
-      .names = "{.col}"
-    ),
-    .groups = "drop"
-  ) |>
+  tract_averages$estimates |>
   left_join(pws_tract_pop, by = join_by(tract_geoid)) |>
   left_join(tract_any_detect, by = join_by(tract_geoid)) |>
   rename(n_pws_syr = n_pws, ct_pop_pws_syr = ct_pop_pws)
@@ -322,6 +296,18 @@ write_csv(
   contam_tract_level,
   file.path(
     syr_out_dir,
-    str_glue('weighted_tract_level_syr6_contam_wide{out_sfx}.csv')
+    str_glue('weighted_tract_level_syr6_contam_wide{tract_sfx}.csv')
+  )
+)
+
+#' How much of each tract was measured (same for every cutoff)
+write_csv(
+  contam_tract_level |>
+    select(tract_geoid) |>
+    left_join(ct_pop_joe, by = join_by(tract_geoid == GEOID)) |>
+    left_join(tract_averages$measured, by = join_by(tract_geoid)),
+  file.path(
+    syr_out_dir,
+    str_glue('tract_level_syr6_measured_share{out_sfx}.csv')
   )
 )

@@ -23,16 +23,21 @@ source(here::here('code', 'weight_contam_flow', '_config.R'))
 
 results_dir <- here::here('data', 'results')
 
-#' One row per tract dataset. `filter_cov`: save_sas_files_*.sas keeps
-#' pws_coverage_proportion >= .5 for the weighted-contaminant file; the
-#' combined file is already filtered by 05.
+#' One row per tract dataset, at both coverage cutoffs. `filter_cov`:
+#' save_sas_files_*.sas keeps tracts with n_ucmr_estimates > 0 for the
+#' weighted-contaminant file; the combined file is already filtered by 05.
 datasets <- tribble(
-  ~year , ~kind      , ~sas                           , ~csv                                               , ~filter_cov ,
-  "2000", "contam"   , "wtd_tract_ucmr_contam_tr2000" , "weighted_tract_level_ucmr_contam_wide_tr2000.csv" , TRUE        ,
-  "2000", "combined" , "ucmr_tract_exp_covars_tr2000" , "ucmr_tract_exposure_covariates_tr2000.csv"        , FALSE       ,
-  "2010", "contam"   , "wtd_tract_ucmr_contam_v2"     , "weighted_tract_level_ucmr_contam_wide_v2.csv"     , TRUE        ,
-  "2010", "combined" , "ucmr_tract_exp_covars_v2"     , "ucmr_tract_exposure_covariates_v2.csv"            , FALSE
-)
+  ~year , ~kind      , ~sas                       , ~csv                                           , ~filter_cov ,
+  "2000", "contam"   , "wtd_tract_ucmr_tr2000"    , "weighted_tract_level_ucmr_contam_wide_tr2000" , TRUE        ,
+  "2000", "combined" , "ucmr_tract_covars_tr2000" , "ucmr_tract_exposure_covariates_tr2000"        , FALSE       ,
+  "2010", "contam"   , "wtd_tract_ucmr_v2"        , "weighted_tract_level_ucmr_contam_wide_v2"     , TRUE        ,
+  "2010", "combined" , "ucmr_tract_covars_v2"     , "ucmr_tract_exposure_covariates_v2"            , FALSE
+) |>
+  cross_join(tibble(cutoff = c("50", "70"))) |>
+  mutate(
+    sas = paste0(sas, "_cut", cutoff),
+    csv = paste0(csv, "_cut", cutoff, ".csv")
+  )
 
 #' Columns that exist in only one year's combined file
 year_only_cols <- list(
@@ -47,9 +52,10 @@ id_cols <- c(tract_geoid = 11, co_geoid = 5, statefp10 = 2, statefp00 = 2)
 #' Known issues: reported, not failed.
 #'   ndvi_max > 1: a few tracts' maximum is driven by bad Landsat pixels
 #'   (7 covered tracts in each year, also in v1; ndvi_mean / ndvi_median are fine).
-#'   Arsenic / TTHM missing ~8%: tracts not served by a Six-Year Review system.
+#'   Arsenic / TTHM missing 8-13%: too few people on systems with a Six-Year
+#'   Review value.
 known_ndvi_max_over_1 <- 10
-known_syr_missing <- .10
+known_syr_missing <- .15
 syr_cols <- c("arsenic_fin_median_weighted", "tthm_fin_median_weighted")
 
 #' 50 states + DC
@@ -162,7 +168,7 @@ for (i in seq_len(nrow(datasets))) {
 
   s <- read_sas_tbl(d$sas)
   csv <- read_csv_tbl(d$csv)
-  if (d$filter_cov) csv <- filter(csv, pws_coverage_proportion >= .5)
+  if (d$filter_cov) csv <- filter(csv, n_ucmr_estimates > 0)
   sas[[d$sas]] <- s
 
   record("1", d$sas, "same rows as CSV", nrow(s) == nrow(csv),
@@ -273,14 +279,18 @@ for (nm in names(sas)) {
 
 cli::cli_h1("3. Combined vs weighted contaminants, same year")
 
-for (yr in unique(datasets$year)) {
-  ds <- filter(datasets, year == yr)
+year_cutoffs <- distinct(datasets, year, cutoff)
+
+for (i in seq_len(nrow(year_cutoffs))) {
+  yr <- year_cutoffs$year[i]
+  pct <- year_cutoffs$cutoff[i]
+  ds <- filter(datasets, year == yr, cutoff == pct)
   contam_nm <- ds$sas[ds$kind == "contam"]
   comb_nm <- ds$sas[ds$kind == "combined"]
   if (!all(c(contam_nm, comb_nm) %in% names(sas))) next
   ct <- sas[[contam_nm]]
   cb <- sas[[comb_nm]]
-  label <- str_glue("{yr} combined")
+  label <- str_glue("{yr} combined, {pct}% cutoff")
 
   #' 05 also drops water / special-use tracts, so the combined file can be smaller
   record("3", label, "every combined tract is in the weighted file",
@@ -310,17 +320,22 @@ for (yr in unique(datasets$year)) {
 
 cli::cli_h1("4. 2000 vs 2010 v2")
 
-comb <- list(`2000` = sas[["ucmr_tract_exp_covars_tr2000"]], `2010` = sas[["ucmr_tract_exp_covars_v2"]])
+for (pct in unique(datasets$cutoff)) {
+  cli::cli_h2("{pct}% cutoff")
+  comb <- list(
+    `2000` = sas[[paste0("ucmr_tract_covars_tr2000_cut", pct)]],
+    `2010` = sas[[paste0("ucmr_tract_covars_v2_cut", pct)]]
+  )
+  if (any(map_lgl(comb, is.null))) next
 
-if (all(!map_lgl(comb, is.null))) {
   only00 <- setdiff(names(comb$`2000`), names(comb$`2010`))
   only10 <- setdiff(names(comb$`2010`), names(comb$`2000`))
-  record("4", "combined files", "columns differ only by the expected year-specific ones",
+  record("4", paste0("combined files, ", pct, "%"), "columns differ only by the expected year-specific ones",
          setequal(only00, year_only_cols$`2000`) && setequal(only10, year_only_cols$`2010`),
          str_glue("only 2000: {paste(only00, collapse = ', ')}; only 2010: {paste(only10, collapse = ', ')}"))
 
   pop <- map_dbl(comb, \(d) sum(d$tract_total_pop))
-  record("4", "combined files", "covered population within 15% between years",
+  record("4", paste0("combined files, ", pct, "%"), "covered population within 15% between years",
          abs(pop[["2000"]] / pop[["2010"]] - 1) < .15,
          str_glue("2000: {scales::comma(pop[['2000']])}, 2010: {scales::comma(pop[['2010']])}"))
 
@@ -349,15 +364,15 @@ if (all(!map_lgl(comb, is.null))) {
   #' Same year of exposure data on different tract boundaries: means should be close.
   #' Income is in 2009 vs 2010 dollars, so allow for that.
   far <- filter(cmp, abs(pct_diff) > .10)
-  record("4", "combined files", "pop-weighted means within 10% between years", !nrow(far),
+  record("4", paste0("combined files, ", pct, "%"), "pop-weighted means within 10% between years", !nrow(far),
          if (nrow(far)) paste0(far$covariate, " (", scales::percent(far$pct_diff, .1), ")", collapse = ", ") else "")
 
   hi_missing <- filter(cmp, !covariate %in% syr_cols, missing_2000 > .02 | missing_2010 > .02)
-  record("4", "combined files", "no covariate more than 2% missing (except arsenic / TTHM)", !nrow(hi_missing),
+  record("4", paste0("combined files, ", pct, "%"), "no covariate more than 2% missing (except arsenic / TTHM)", !nrow(hi_missing),
          if (nrow(hi_missing)) paste(hi_missing$covariate, collapse = ", ") else "")
 
   syr <- filter(cmp, covariate %in% syr_cols)
-  record("4", "combined files",
+  record("4", paste0("combined files, ", pct, "%"),
          str_glue("arsenic / TTHM under {scales::percent(known_syr_missing)} missing and within 1 point between years"),
          all(syr$missing_2000 < known_syr_missing & syr$missing_2010 < known_syr_missing &
                abs(syr$missing_2000 - syr$missing_2010) < .01),

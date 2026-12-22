@@ -250,16 +250,20 @@ dbDisconnect(con10)
 
 cli::cli_h1('4. 2000 vs 2010 results')
 
+#' The 2000 tract files depend on the coverage cutoff (tract_sfx): 50 by default,
+#' or set COVERAGE_CUTOFF = "70" first. The 2010 file here is v1, which counts
+#' unmeasured systems as 0, so expect the 2000 contaminant means to be higher.
+
 results_dir <- here::here('data', 'results')
 
 stop_if_not_ready(
-  file.path(results_dir, 'weighted_tract_level_ucmr_contam_wide_tr2000.csv'),
+  file.path(results_dir, str_glue('weighted_tract_level_ucmr_contam_wide{tract_sfx}.csv')),
   "03_add_population_weights.R"
 )
 
 tract_res <- list(
   `2000` = read_csv(
-    file.path(results_dir, 'weighted_tract_level_ucmr_contam_wide_tr2000.csv'),
+    file.path(results_dir, str_glue('weighted_tract_level_ucmr_contam_wide{tract_sfx}.csv')),
     col_types = cols(tract_geoid = col_character())
   ),
   `2010` = read_csv(
@@ -293,7 +297,8 @@ cli::cli_alert(
   'PWS in 2000 only: {length(setdiff(pws_res$`2000`$PWSID, pws_res$`2010`$PWSID))} | 2010 only: {length(setdiff(pws_res$`2010`$PWSID, pws_res$`2000`$PWSID))}'
 )
 
-#' 4b. Coverage distribution & share of tracts kept at the 50% threshold
+#' 4b. Coverage distribution & share of tracts with >= 50% coverage by any UCMR
+#' system (the v1 filter; 05 now keeps tracts with n_ucmr_estimates > 0)
 tract_res |>
   imap(\(dat, vintage) {
     dat |>
@@ -549,7 +554,7 @@ cli::cli_h1('10. Arsenic & TTHM (Six-Year Review)')
 syr_file <- here::here(
   covariate_dir,
   'epa_6yr_review',
-  'weighted_tract_level_syr6_contam_wide_tr2000.csv'
+  str_glue('weighted_tract_level_syr6_contam_wide{tract_sfx}.csv')
 )
 stop_if_not_ready(syr_file, "code/epa_6yr_treview/derive_tract_weighted_syr_estimates.R")
 
@@ -673,7 +678,7 @@ cli::cli_alert(
 
 cli::cli_h1('12. Combined file (05)')
 
-fin_file <- here::here('data', 'results', 'ucmr_tract_exposure_covariates_tr2000.csv')
+fin_file <- here::here('data', 'results', str_glue('ucmr_tract_exposure_covariates{tract_sfx}.csv'))
 stop_if_not_ready(fin_file, "code/weight_contam_flow/05_combine_covars.R")
 
 fin00 <- read_csv(fin_file, col_types = cols(tract_geoid = col_character(), co_geoid = col_character()))
@@ -688,7 +693,7 @@ names(fin10) <- str_replace(names(fin10), '_5_5', '_5')
 stopifnot(!anyDuplicated(fin00$tract_geoid))
 stopifnot(all(nchar(fin00$tract_geoid) == 11))
 stopifnot(all(fin00$tract_geoid %in% tract00$GEOID))
-stopifnot(all(fin00$cws_coverage_proportion >= .5))
+stopifnot(all(fin00$n_ucmr_estimates > 0))
 stopifnot(all(fin00$co_geoid == substr(fin00$tract_geoid, 1, 5)))
 
 cli::cli_alert('Tracts | 2000: {nrow(fin00)} ({format(sum(fin00$tract_total_pop), big.mark = ",")} people) | 2010: {nrow(fin10)} ({format(sum(fin10$tract_total_pop), big.mark = ",")} people)')

@@ -5,9 +5,9 @@
 #'   overlap area.
 #'
 #'   Once that's done, we create 2 sets of population weights:
-#'     1. tract level contaminant exposure, reweighted by our estimate
-#'        of a given proportion of a tract served by a water system /
-#'        the number of total people in the tract served by any water system
+#'     1. tract level contaminant exposure: the average over the systems with a
+#'        value for that contaminant, weighted by our estimate of the people
+#'        each one serves in the tract (see _average_to_tract.R)
 #'     2. Water system level contaminant exposure reweighted by our estimate
 #'        of the people within a tract served by a water system / the total
 #'        number of people the water system serves. Here, all weights wind
@@ -15,9 +15,12 @@
 #'        exposure estimate of a water system
 #'
 #'    Output:
-#'     1. Tract level ucmr contaminant exposure where at least 10% of the tract's
-#'        total population is served by a water system.
-#'     2. Water system level ucmr contaminant exposure, where at least 10% of the
+#'     1. Tract level ucmr contaminant exposure. An estimate is missing if systems
+#'        with a value serve less than coverage_cutoff of the tract's people.
+#'        One file per cutoff (tract_sfx in _config.R).
+#'     2. How much of each tract was measured, per contaminant (share of people,
+#'        people, systems). The same for every cutoff.
+#'     3. Water system level ucmr contaminant exposure, where at least 10% of the
 #'        intersecting tracts' total population is served by a water system.
 #'
 
@@ -27,6 +30,7 @@ library(tidyverse)
 library(duckdb)
 
 source(here::here('code', 'weight_contam_flow', '_config.R'))
+source(here::here('code', 'weight_contam_flow', '_average_to_tract.R'))
 
 #' Vintage-specific table / column names (see _config.R)
 us_tract_pws_tbl <- str_glue('weighting.us_tract{vint}_pws_v3')
@@ -232,10 +236,9 @@ pws_populations <-
 ## =======================================================================
 # Tract-Level Weighting -----
 ## =======================================================================
-#' Weight contaminants by each PWS's share of the tract population,
-#' then aggregate to tract.
-#'
-#'
+#' Average each contaminant over the systems with a value, weighted by the
+#' people each one serves in the tract, then apply the coverage cutoff.
+#' _average_to_tract.R explains the rule.
 chemical_rt_names <- c(
   'dcpa',
   'perchlorate',
@@ -260,30 +263,14 @@ chemical_rt_names <- c(
 
 pws_tract_contam <-
   pws_populations |>
-  left_join(ucmr_combo_dat, by = join_by(PWSID)) |>
-  mutate(
-    wgt_flag = if_else(n_pws > 1, 1, 0),
-    population_weight = bg_wgt_pop / ct_pop_pws
-  ) |>
-  group_by(tract_geoid, wgt_flag) |>
-  mutate(
-    pop_weight_sum = sum(population_weight, na.rm = TRUE),
-    population_weight = if_else(
-      pop_weight_sum > 1,
-      population_weight / pop_weight_sum,
-      population_weight
-    )
-  ) |>
-  ungroup()
+  left_join(ucmr_combo_dat, by = join_by(PWSID))
 
-pws_tract_contam <-
+contam_cols <-
   pws_tract_contam |>
-  mutate(across(
-    starts_with(chemical_rt_names),
-    .fns = ~ .x * population_weight,
-    .names = "{.col}_weighted"
-  )) |>
-  select(-contains('_detectpws_weighted'))
+  select(starts_with(chemical_rt_names) & !ends_with('_detectpws')) |>
+  names()
+
+tract_averages <- average_to_tract(pws_tract_contam, contam_cols, coverage_cutoff)
 
 ## =======================================================================
 # Finish up tract exposure data
@@ -309,16 +296,7 @@ tictoc::toc()
 
 
 contam_tract_level <-
-  pws_tract_contam |>
-  group_by(tract_geoid) |>
-  summarise(
-    across(
-      ends_with("_weighted"),
-      ~ if_else(all(is.na(.x)), NA_real_, round(sum(.x, na.rm = TRUE), 9)),
-      .names = "{.col}"
-    ),
-    .groups = "drop"
-  ) |>
+  tract_averages$estimates |>
   left_join(ct_pop_joe, by = join_by(tract_geoid == GEOID)) |>
   left_join(pws_tract_pop, by = join_by(tract_geoid)) |>
   left_join(tract_any_detect, by = join_by(tract_geoid)) |>
@@ -329,26 +307,29 @@ contam_tract_level <-
     n_pws_ucmr = n_pws
   )
 
-#' Capture how many systems we'll exclude with coverage flag threshold
-#' The number of people we estimate in a tract divided by the total
-#' number of people in a tract
-
-#' Excludes 6,243 tracts out of 67,102
-contam_tract_level |>
-  filter(
-    pws_coverage_proportion <= .1
-  ) |>
-  nrow()
-
-#' Now we want to exclude those tracts and a column for the leftover
-#' proportion of population served by, theoretically, some private water
-#' system
+#' Add a column for the leftover proportion of population served by,
+#' theoretically, some private water system, and the number of weighted
+#' estimates left after the cutoff. 05 and the SAS scripts drop tracts where
+#' n_ucmr_estimates is 0. That covers every tract the old filter
+#' (pws_coverage_proportion >= .5) dropped. Detect flags are not changed by the
+#' cutoff, so a tract can have a flag where its estimate is missing.
 
 contam_tract_level <-
   contam_tract_level |>
   mutate(
-    prop_no_pws = 1 - pws_coverage_proportion
+    prop_no_pws = 1 - pws_coverage_proportion,
+    n_ucmr_estimates = rowSums(!is.na(pick(ends_with('_weighted'))))
   )
+
+cli::cli_alert_info(
+  '{sum(contam_tract_level$n_ucmr_estimates > 0)} of {nrow(contam_tract_level)} tracts have at least one estimate at the {coverage_cutoff_pct}% cutoff'
+)
+
+#' How much of each tract was measured, per contaminant (same for every cutoff)
+tract_measured <-
+  contam_tract_level |>
+  select(tract_geoid, tract_total_pop, n_pws_ucmr, ct_pop_pws, pws_coverage_proportion) |>
+  left_join(tract_averages$measured, by = join_by(tract_geoid))
 
 
 ## =======================================================================
@@ -463,15 +444,23 @@ contam_pws_level <-
 # write wide data for further uses ----
 ## =======================================================================
 
-#' Write local | file names carry the vintage suffix ("" for 2010, "_tr2000" for 2000)
+#' Write local | file names carry the vintage suffix ("_v2" for 2010, "_tr2000"
+#' for 2000). The tract estimates also carry the cutoff ("_v2_cut50").
 #' na = "": missing values as blanks, not "NA". SAS proc import reads a column
 #' with "NA" in it as text, so every contaminant column became character in SAS.
-tract_out_file <- str_glue('weighted_tract_level_ucmr_contam_wide{out_sfx}.csv')
+tract_out_file <- str_glue('weighted_tract_level_ucmr_contam_wide{tract_sfx}.csv')
+measured_out_file <- str_glue('tract_level_ucmr_measured_share{out_sfx}.csv')
 pws_out_file <- str_glue('weighted_pws_level_ucmr_contam_wide{out_sfx}.csv')
 
 write_csv(
   contam_tract_level,
   here::here('data', 'results', tract_out_file),
+  na = ""
+)
+
+write_csv(
+  tract_measured,
+  here::here('data', 'results', measured_out_file),
   na = ""
 )
 
@@ -494,6 +483,12 @@ if (write_shared_outputs) {
   write_csv(
     contam_tract_level,
     file.path(shared_dir, tract_out_file),
+    na = ""
+  )
+
+  write_csv(
+    tract_measured,
+    file.path(shared_dir, measured_out_file),
     na = ""
   )
 } else {

@@ -9,6 +9,12 @@
 #'
 #'     Sys.setenv(CENSUS_VINTAGE = "2000")
 #'
+#'   Tract estimates also have a coverage cutoff, 50 (default) or 70. Each
+#'   cutoff is its own dataset, so run 03, the arsenic / TTHM script and 05 once
+#'   per cutoff:
+#'
+#'     Sys.setenv(COVERAGE_CUTOFF = "70")
+#'
 #' 2010 v1 vs v2:
 #'   The delivered 2010 dataset (v1) has bugs #7, #8 and the Weld County smoking
 #'   gap. The code here always builds v2 (the fixed version) for 2010: its own
@@ -23,6 +29,11 @@
 #'   db_path_2010_v1      the delivered 2010 DuckDB. Never written: source of the
 #'                        2010 v2 copy and of the water system tables for 2000
 #'   out_sfx              suffix for result files ("_v2" for 2010, "_tr2000" for 2000)
+#'   coverage_cutoff      smallest share of a tract's people that must be on systems
+#'                        with a value for a contaminant, or its estimate is
+#'                        missing (0.5 or 0.7). See _average_to_tract.R
+#'   tract_sfx            out_sfx plus the cutoff ("_v2_cut50", "_tr2000_cut70"), for
+#'                        files that depend on it. The water system files don't
 #'   covariate_dir        root folder for covariate CSVs read by 05
 #'   covariate_files      the exact CSVs 05 joins, relative to covariate_dir,
 #'                        in join (and column) order
@@ -57,6 +68,16 @@ db_path <-
 
 out_sfx <- if (census_vintage == "2010") "_v2" else stringr::str_glue("_tr{census_vintage}")
 
+#' Coverage cutoff for tract estimates, in percent
+coverage_cutoff_pct <- Sys.getenv("COVERAGE_CUTOFF", unset = "50")
+
+if (!coverage_cutoff_pct %in% c("50", "70")) {
+  stop("COVERAGE_CUTOFF must be '50' or '70', not '", coverage_cutoff_pct, "'")
+}
+
+coverage_cutoff <- as.numeric(coverage_cutoff_pct) / 100
+tract_sfx <- paste0(out_sfx, "_cut", coverage_cutoff_pct)
+
 #' Covariate CSVs. data/ is shared between the main checkout and the tract2000
 #' worktree, so 2000 covariates get their own root.
 covariate_dir <-
@@ -67,13 +88,14 @@ covariate_dir <-
   }
 
 #' 05 joins exactly these files, in this order (which sets the column order).
-#' For 2010, arsenic / TTHM and smoking are the _v2 files (#7 / #8 and the
-#' Weld County fix); the v1 files sit next to them and are never read.
+#' Arsenic / TTHM has one file per cutoff. For 2010, arsenic / TTHM and smoking
+#' are the _v2 files (#7 / #8 and the Weld County fix); the v1 files sit next to
+#' them and are never read.
 covariate_files <-
   if (census_vintage == "2010") {
     c(
       "acs5_2010/acs_2010_covariates.csv",
-      "epa_6yr_review/weighted_tract_level_syr6_contam_wide_v2.csv",
+      paste0("epa_6yr_review/weighted_tract_level_syr6_contam_wide", tract_sfx, ".csv"),
       "mlrc_land_cover/tract10_tree_canopy_08.csv",
       "nvdi/tract2010_L5L7C2L2_NDVI_mean_median_max_2008_watermask (1).csv",
       "pm25_downscaler/pm25_2008_tract10.csv",
@@ -82,7 +104,7 @@ covariate_files <-
   } else {
     c(
       "acs5_2009/acs_2009_covariates_tr2000.csv",
-      "epa_6yr_review/weighted_tract_level_syr6_contam_wide_tr2000.csv",
+      paste0("epa_6yr_review/weighted_tract_level_syr6_contam_wide", tract_sfx, ".csv"),
       "mlrc_land_cover/tract00_tree_canopy_08.csv",
       "ndvi/tract2000_L5L7C2L2_NDVI_mean_median_max_2008_watermask.csv",
       "pm25_downscaler/pm25_2008_tract00.csv",
@@ -98,5 +120,5 @@ shared_dir <-
   "C:/Users/js5466/Drexel University/De Roos,Anneclaire - UCMR_CodedData-PWS_ForMDAC"
 
 cli::cli_alert_info(
-  "Census vintage {census_vintage} | DuckDB: {db_path} | output suffix: '{out_sfx}'"
+  "Census vintage {census_vintage} | DuckDB: {db_path} | output suffix: '{out_sfx}' | tract cutoff: {coverage_cutoff_pct}% ('{tract_sfx}')"
 )
