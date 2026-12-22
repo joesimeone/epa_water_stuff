@@ -1,12 +1,22 @@
 # 2000 Census Tract Build
 
+> **Changed 2026-12-17:** tract averages now leave out systems with no value, and there are two final
+> datasets, one per coverage cutoff: `_tr2000_cut50` (48,096 tracts) and `_tr2000_cut70` (43,934). The
+> old ≥50% coverage filter is gone. Run `03`, the arsenic / TTHM script and `05` once per cutoff
+> (`COVERAGE_CUTOFF` = 50, then 70), then `checks/check_cutoff_datasets.R`. Details are in
+> [v2_changes.md](v2_changes.md), "Unmeasured systems and the coverage cutoff". Where the text below
+> mentions the ≥50% coverage filter, 48,126 tracts, or tract files and SAS datasets with no cutoff in
+> the name, it describes the build before this change.
+
 Rebuilds the weighted tract-level UCMR contaminant dataset on **2000** census
 block groups and tracts instead of 2010. Everything else in the method is
 unchanged. This doc records what was decided, how to run it, and what's parked
 for later pieces.
 
 Status: **done.** Built on the `tract2000` branch in a worktree; merged into `main` (PR #9), and the
-worktree is removed. SAS datasets written to the shared folder 2026-12-14.
+worktree is removed. SAS datasets written to the shared folder 2026-12-14, then rewritten for the coverage
+cutoff 2026-12-22 (`wtd_tract_ucmr_tr2000_cut50` / `_cut70`, `ucmr_tract_covars_tr2000_cut50` / `_cut70`,
+`tract_ucmr_measured_tr2000`). The 12-14 datasets are in the shared folder's `archive` sub-folder.
 
 ## Decisions
 
